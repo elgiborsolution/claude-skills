@@ -1,13 +1,20 @@
-# Approval-flow integration (e-solution/laravel-approval-flow)
+# Approval-flow integration (e-solution/laravel-approval-flow ^2.0)
 
 Verify against `vendor/e-solution/laravel-approval-flow/AGENTS.md` and README for the installed version.
 
 ## Prerequisites in the app
 
-- `api` auth guard (routes default to `['api', 'auth:api']`).
-- Users have the tenant column `tenant_attribute` (default `tenant_id`). Default identity/tenant driver is
-  `SharedDbTenantResolver` (reads the authenticated user). `X-Tenant` is only honoured when there is no user
-  and `trust_tenant_header_without_user` is true (default false).
+- Install: `php artisan approval:install` (publishes `config/approval-flow.php`, prints the schedule), then migrate.
+- `api` auth guard. Routes: `approval-flow.routes` = `enabled`, `prefix` (`api/approval`), `middleware`
+  (`['api', 'auth:api']`), `admin_prefix` (`api/approval-admin`), `admin_middleware`, `require_identity`,
+  `api_require_tenant`, `admin_require_tenant`. An override of `routes` must keep `prefix`.
+- Tenancy goes through laravel-support's `TenantResolver` (identity driver `Drivers\AuthIdentityResolver`, renamed
+  from `SharedDbTenantResolver`): the user's tenant comes from `ELGIBOR_TENANT_USER_ATTRIBUTE` (default
+  `tenant_id`; replaces `tenant_attribute`). An `X-Tenant` naming another tenant is **403** unless the
+  `elgibor.tenant-access` Gate allows it. Service calls without a user name their tenant via the request attribute
+  `elgibor.trusted_tenant`, set only by the app's own service-auth middleware (replaces
+  `trust_tenant_header_without_user`). Your jobs/commands that call the services wrap the work in
+  `app(TenantResolver::class)->runAs($tenantId, fn () => ...)`.
 - Approvable model has the status column `default_status_field` (default `status_txt`). The default
   `EloquentStateDriver` writes `pending_approval`, then the final state, only for models registered in
   `approvable_types`.
@@ -108,17 +115,20 @@ Over HTTP the equivalent is `POST /api/approval/submit` (`module`, `approvable_t
 
 ## 5. React to the result
 
-The outbox dispatches **string events** with an array payload. Laravel spreads the payload values as
-positional arguments: `instance_id`, `approvable_type`, `approvable_id`, `state`, `current_step_id`.
+The outbox dispatches **class events** (`ESolution\ApprovalFlow\Events\`), each with readonly `instanceId`,
+`approvableType`, `approvableId`, `state`, `currentStepId`, `tenantId` (null = system level). Listeners run inside
+that tenant; a queued listener wraps its work in `runAs($event->tenantId, ...)`.
 
 ```php
+use ESolution\ApprovalFlow\Events\ApprovalCompleted;
+
 // AppServiceProvider::boot()
-Event::listen('approval.completed', function (string $instanceId, string $approvableType, string $approvableId) {
-    if ($approvableType !== SalesOrder::class) {
+Event::listen(ApprovalCompleted::class, function (ApprovalCompleted $event) {
+    if ($event->approvableType !== SalesOrder::class) {
         return;
     }
-    DB::transaction(function () use ($approvableId) {
-        $order = SalesOrder::whereKey($approvableId)->lockForUpdate()->first();
+    DB::transaction(function () use ($event) {
+        $order = SalesOrder::whereKey($event->approvableId)->lockForUpdate()->first();
         if (! $order || $order->status === 'posted') {
             return;                                   // at-least-once delivery: repeat = no-op
         }
@@ -128,24 +138,31 @@ Event::listen('approval.completed', function (string $instanceId, string $approv
 });
 ```
 
+String listeners (`'approval.completed'`, `'approval.*'`) never fire in 2.x, and neither does a listener on the
+abstract `ApprovalEvent`; to catch all four pass `array_values(ApprovalEvent::TYPES)`.
+
 Alternative without the outbox delay: the state driver writes `approved` / `cancelled` (and `rejected`, only
 when the workflow's `rejection_target` is `draft`, the default) to `status_txt` synchronously inside the approval transaction, so a model observer on that column change
 works too (laravel-inventory's `DocumentApprovalObserver` does this). Keep it idempotent the same way.
 
-Other events: `approval.submitted`, `approval.step_advanced`, `approval.needs_attention` (no eligible
+Other events: `ApprovalSubmitted`, `ApprovalStepAdvanced`, `ApprovalNeedsAttention` (no eligible
 approver; set `fallback_approver`). Rejection is visible in `status_txt` (written by the state driver);
-there is no `approval.rejected` outbox event on current main.
+there is no rejected outbox event.
 
 ## Testing
 
 - Real migrations (SQLite works); `config(['approval-flow.enforce_service_auth' => false])` or act as a
   tenant user; grant abilities with Role/Permission rows or `Gate::before`.
 - Assert `ApprovalInstance` / `ApprovalTask` rows and `ApprovalOutbox` entries; or run
-  `$this->artisan('approval:process-outbox')` under `Event::fake(['approval.completed'])`.
+  `$this->artisan('approval:process-outbox')` under `Event::fake([ApprovalCompleted::class])`.
+- Response shape: with `ELGIBOR_RESPONSE_ENVELOPE=true` the approval routes answer `{status, message, data, errors}`;
+  assert the shape the app uses.
 
 ## Pitfalls
 
 - No self-approval unless `allow_self_approval`; a requester who is the only approver gets
-  `approval.needs_attention`.
+  `ApprovalNeedsAttention`.
+- Rule operators `>`, `>=`, `<`, `<=` compare plain decimal strings with bcmath only (no float casts): null never
+  matches, exponent-notation floats never match. Pass amounts as decimal strings.
 - Never set your model to "approved" from request input to skip the workflow.
 - Listeners must be idempotent (outbox retries up to `outbox.max_attempts`).

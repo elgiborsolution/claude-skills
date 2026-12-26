@@ -1,11 +1,25 @@
-# Package map (current main, 2026-12-26)
+# Package map (coordinated majors released 2026-12-26)
 
 Source of truth is always `vendor/<composer-name>/AGENTS.md` (and `docs/openapi.json` for routes, where shipped)
 of the installed version. This file is a
 summary for picking a package and spotting gotchas.
 
-Migrations column: **auto** = loaded by the provider (`php artisan migrate` is enough);
-**publish** = you must `vendor:publish --tag=...` first; **none** = no tables.
+Migrations: **auto** = loaded by the provider (`php artisan migrate` is enough);
+**publish** = `<pkg>:install` (or `vendor:publish --tag=...`) first; **none** = no tables.
+
+Every package below requires PHP ^8.3, Laravel 12 or 13 and `elgibor-solution/laravel-support` ^1.1, has a
+`<pkg>:install` command and an `UPGRADE.md`. Packages with routes read `<key>.routes` =
+`enabled`, `prefix`, `middleware` / `webhook_middleware` (defaults keep the previous URLs), answer the envelope
+only when `ELGIBOR_RESPONSE_ENVELOPE=true`, and resolve tenants through `TenantResolver` (rules in SKILL.md).
+Removed keys / env vars listed below throw `LegacyConfigException`.
+
+## laravel-support — `elgibor-solution/laravel-support` ^1.1
+- Namespace `ElgiborSolution\Support`. Config `config/elgibor.php` (`responses.envelope`, `tenancy.*`). No routes,
+  permissions or events. Pulled in by every package; docs in its README (no AGENTS.md).
+- `Http\ApiResponse` (`enabled()`, `success`, `created`, `paginated`, `error`), `Http\PackageRoutes` (`api`,
+  `webhooks`, `marker`), `Tenancy\TenantResolver` (`current`, `requested`, `named`, `forUser`, `allows`, `runAs`),
+  `Payments\PaymentReceived` (+ `DerivesIdempotencyKey`, `Amount::normalize()`), `Config\LegacyConfig`,
+  `Exceptions\LegacyConfigException`, `Console\InstallsPackage`, `bin/esol-lint readme|money`.
 
 **Test fakes** (app tests, see "Testing" lines below): bni ≥ 2.4.0, bri ≥ 3.4.0, bca ≥ 2.3.0, whatsapp ≥ 2.4.0,
 gosend ≥ 2.2.0, email ≥ 2.4.0, loki ≥ 2.3.0 ship `<Namespace>\Testing\*Fake` (outbound, at the HTTP/transport
@@ -14,10 +28,14 @@ layer, so package signing, persistence and events really run) and builders for s
 never active unless the test calls `fake()`. App tests call `Http::preventStrayRequests()` and never hit a real
 provider host or hand-roll signatures where a fake exists.
 
-## laravel-auth — `elgibor-solution/laravel-authentication` (tags `vX.Y.Z`)
+## laravel-auth — `elgibor-solution/laravel-authentication` ^3.0 (tags `vX.Y.Z`)
 - Namespace `ElgiborSolution\Authentication`. Migrations: auto (also publishable).
-- Install: `composer require ...`, `php artisan elgibor-auth:install`, `php artisan migrate`,
-  `php artisan authentication:sync-permissions`.
+- Install: `composer require ...`, `php artisan authentication:install` (renamed from `elgibor-auth:install`; sets up
+  Passport, the `api` guard and the `User` traits), `php artisan migrate`, `php artisan authentication:sync-permissions`.
+- Routes `authentication.routes` = `enabled`, `prefix` `api`, `middleware` `['api']` (`auth:api` added in code);
+  paths relative: `two_factor.uri` `login/two-factor`, `two_step_login.tenant_login_uri` `tenant-login`. Removed:
+  `prefix`, `middleware`, `two_factor.path`, `two_step_login.tenant_login_path`. Run `config:clear` before
+  `config:cache` when deploying the upgrade.
 - User model needs `Laravel\Passport\HasApiTokens` + `ElgiborSolution\Authentication\Traits\HasCustomRole`
   (`role()`, `hasPermissionTo(string)`, `hasRole(string)`); users carry `roles_id`.
 - Models `Models\Role` (`roles`), `Models\Permission` (`permissions`, `status` 1 = active), pivot `role_permissions`.
@@ -27,13 +45,15 @@ provider host or hand-roll signatures where a fake exists.
   `System.Roles.Delete`, `System.Permissions.Edit`.
 - Gotchas: keep Passport password grant disabled; never `Cache::flush()`, use `Support\AuthCache::invalidate()`.
 
-## laravel-2fa — `elgibor-solution/laravel-2fa`
-- Namespace `ESolution\Laravel2FA`. Migrations: auto. Facade `TwoFA` → `Services\TwoFAService`.
+## laravel-2fa — `elgibor-solution/laravel-2fa` ^2.3
+- Namespace `ESolution\Laravel2FA`. Migrations: auto. Facade `TwoFA` → `Services\TwoFAService`. `2fa:install`.
+- Routes `2fa.routes` = `enabled`, `prefix` `2fa`, `middleware` `['web', 'auth']` (throttle appended in code; minor,
+  nothing removed). laravel-auth uses it as the default second factor when installed.
 - Senders are container bindings `2fa.sender.email|sms|whatsapp` (callable `(string $to, string $message, array $context)`).
 - Permissions: none. Events: none (writes `two_fa_logs`).
 
-## laravel-accounting — `elgibor-solution/laravel-accounting`
-- Namespace `ESolution\LaravelAccounting`. Migrations: auto. Seed:
+## laravel-accounting — `elgibor-solution/laravel-accounting` ^4.0
+- Namespace `ESolution\LaravelAccounting`. Migrations: auto. `accounting:install`. Seed:
   `php artisan db:seed --class="ESolution\LaravelAccounting\Database\Seeders\AccountingSeeder"`.
 - Facade `Facades\Accounting`: `journal()` (JournalService), `coa()`, `mapping()`, `closing()`, `report()`.
 - `JournalService::journalByMapping(array)` (keys `service_code`, `items[] {mapping_key, amount, account_id?, description?}`,
@@ -45,11 +65,18 @@ provider host or hand-roll signatures where a fake exists.
 - Permissions (config `accounting.permissions`, nested): `Accounting.Categories|Accounts|Services.{View,Create,Edit,Delete}`,
   `Accounting.Journals.{View,Create,Reverse}`, `Accounting.Reports.View`, `Accounting.Periods.{CloseYear,ReopenYear}`.
 - Events: none. Command: `accounting:close-year {year} [--reopen] [--user=] [--tenant=]`.
-- Tenancy: define Gate `accounting-tenant-access` if requests carry `{tenantId}` / `X-Tenant`.
+- Routes `accounting.routes` = `enabled` (`ACCOUNTING_ROUTES_ENABLED`), `prefix` `api/accounting`, `middleware`,
+  `authorize` (`ACCOUNTING_ROUTES_AUTHORIZE`); every route also under `{tenantId}/`. `docs/openapi.json` ships now.
+- Tenancy: a `{tenantId}` / `X-Tenant` names a stancl tenant (404 if unknown), authorized by the
+  `elgibor.tenant-access` Gate or the user's own tenant (403 otherwise); nothing named = central. Removed: `route`,
+  `tenancy` (Gate `accounting-tenant-access`, `require_gate`), env `ACCOUNTING_TENANCY_REQUIRE_GATE`, class
+  `AccountingPeriodLockedException` (use `PeriodLockedException`). `AccountingException` implements `ApiException`
+  (envelope `code`).
 
-## laravel-inventory — `elgibor-solution/laravel-inventory`
-- Namespace `ESolution\Inventory`. Migrations: auto. No routes, no permissions (apps guard their own endpoints
-  with `Inventory.<Resource>.<Action>`).
+## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.4 (minor)
+- Namespace `ESolution\Inventory`. Migrations: auto. `inventory:install`. No routes, no permissions (apps guard their
+  own endpoints with `Inventory.<Resource>.<Action>`). Bridges tested with accounting ^4 and approval-flow ^2
+  (optional packages, no composer constraint).
 - Facade `Facades\Inventory`: `post(DocumentData)`, `transfer(TransferData)`, `reverse(ReversalRequest)`,
   `resumeApproved(int)`, `syncAccounting(int)`, reservations, stock card, valuation.
 - Events: `Events\DocumentPosted`, `Events\AccountingSyncFailed`, `Events\ReorderPointReached`.
@@ -57,61 +84,81 @@ provider host or hand-roll signatures where a fake exists.
   `inventory:accounting:sync [--list]`, `inventory:approval:validate`, `inventory:reorder:check`.
 - See the `esol-inventory-flow` skill.
 
-## laravel-approval-flow — `e-solution/laravel-approval-flow` (not on Packagist)
-- Namespace `ESolution\ApprovalFlow`. Migrations: auto. Needs `ext-bcmath`, an `api` guard,
-  users with `tenant_id` (`tenant_attribute`), approvable models with `status_txt` (`default_status_field`)
-  and registered in `approvable_types`.
+## laravel-approval-flow — `e-solution/laravel-approval-flow` ^2.0 (on Packagist, `e-solution` vendor)
+- Namespace `ESolution\ApprovalFlow`. Migrations: auto. `approval:install`. Needs `ext-bcmath`, an `api` guard,
+  users with the tenant attribute (`ELGIBOR_TENANT_USER_ATTRIBUTE`, default `tenant_id`), approvable models with
+  `status_txt` (`default_status_field`) and registered in `approvable_types`.
+- Routes `approval-flow.routes` = `prefix` `api/approval`, `middleware`, `admin_prefix` `api/approval-admin`,
+  `admin_middleware`, `require_identity`, `api_require_tenant`, `admin_require_tenant`. Removed:
+  `routes.api_middleware`, `tenant_attribute`, `trust_tenant_header_without_user`, `tenant_resolver`;
+  `Drivers\SharedDbTenantResolver` renamed `Drivers\AuthIdentityResolver`. Foreign `X-Tenant` = 403.
 - `Services\WorkflowEngine`: `checkApprovalRequired`, `submit`, `approve`, `reject`, `cancel`, `getStatus`, `getPendingTasks`.
-- Events: **string** events from the outbox (`approval:process-outbox`): `approval.submitted`,
-  `approval.step_advanced`, `approval.completed`, `approval.needs_attention`. At-least-once.
+- Events: **class** events from the outbox (`approval:process-outbox`), `Events\ApprovalSubmitted`,
+  `ApprovalStepAdvanced`, `ApprovalCompleted`, `ApprovalNeedsAttention` (props `instanceId`, `approvableType`,
+  `approvableId`, `state`, `currentStepId`, `tenantId`). At-least-once; string listeners never fire.
+- Rule operators `>`/`>=`/`<`/`<=` compare plain decimals with bcmath (no float casts; null never matches).
 - Permissions: `Approval.Requests.Create`, `Approval.Requests.InstantApprove`, `Approval.Settings.{View,Edit}`,
   `Approval.Workflows.{View,Create,Publish}`, `Approval.Rules.{View,Create,Activate}`, `Approval.Metrics.View`,
   `Approval.AuditLogs.View`.
 - Schedule `approval:process-outbox`, `approval:check-sla`, `approval:anchor-audit`, `approval:metrics-snapshot`,
   `approval:purge-retained`.
 
-## laravel-form-builder — `elgibor-solution/laravel-form-builder`
-- Namespace `ESolution\DataSources`. Migrations: auto. Config `config/datasources.php`.
+## laravel-form-builder — `elgibor-solution/laravel-form-builder` ^3.0
+- Namespace `ESolution\DataSources`. Migrations: auto. Config `config/datasources.php` (aliases `laravel-form-builder`
+  / `data-sources` removed). Routes `datasources.routes.{enabled,prefix,middleware,...}`; removed
+  `routes.management.middleware`, `tenancy.user_tenant_attribute`. Tenant selection authorized by
+  `TenantResolver::allows()` (Gate `datasources.select-tenant` no longer consulted).
 - `php artisan datasources:install`. HTTP-first: data sources, API builder, forms, tables, pickers, imports, uploads.
 - Permissions: `FormBuilder.DataSources.{View,Create,Edit,Delete,Run,Debug}`, `FormBuilder.Apis|Forms|Imports|Uploads|DataPickers.{View,Create,Edit,Delete}`,
   `FormBuilder.Tables.{View,Create,Edit,Delete,Run}`, `FormBuilder.Hooks.Create`.
 - Set `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a SELECT-only DB user in production.
 
-## laravel-report-builder — `elgibor-solution/laravel-report-builder`
-- Namespace `ElgiborSolution\AdvancedReports`, config key `advanced-reports`. Migrations: auto.
+## laravel-report-builder — `elgibor-solution/laravel-report-builder` ^3.0
+- Namespace `ElgiborSolution\AdvancedReports`, config key `advanced-reports`. Migrations: auto. Routes
+  `advanced-reports.routes` = `enabled`, `prefix` `api/advanced-reports`, `middleware`, `web.*`; removed `routes.api`,
+  env `ADVANCED_REPORTS_API_ROUTES`, `security.tenant_resolver` (tenant: binding `advanced-reports.tenant`, then
+  `TenantResolver::current()`; `security.tenant_column` is only the table column).
 - `php artisan advanced-reports:install`, `php artisan make:report-source Name`,
   `AdvancedReports::registerSource(...)` in a service provider.
 - Permissions: `Reports.Reports.{View,Create,Edit,Delete,Run,Export}`, `Reports.Sources.{View,Connect,Disconnect}`,
   `Reports.Schedules.{View,Create,Edit,Delete,Manage}`, `Reports.Tenants.ViewAll`.
 - Events: `ReportRunning`, `ReportCompleted`, `ReportFailed`, `ReportExportStarted|Completed|Failed`.
 
-## laravel-database-encryption — `elgibor-solution/laravel-database-encryption`
-- Namespace `ESolution\DBEncryption`. No migrations. Config key `laravelDatabaseEncryption` (rename deferred to next major).
+## laravel-database-encryption — `elgibor-solution/laravel-database-encryption` ^3.0
+- Namespace `ESolution\DBEncryption`. No migrations. `database-encryption:install`. Config key
+  `database-encryption` (`config/database-encryption.php`; the old `config/laravelDatabaseEncryption.php` throws,
+  rename it; publish tag `database-encryption-config`, alias `config` removed). Env names unchanged.
 - Trait `Traits\EncryptedAttribute` + `protected $encryptable = [...]`; `whereEncrypted`, `orWhereEncrypted`;
   rules `unique_encrypted`, `exists_encrypted`. Use v2 (`DB_ENCRYPTION_VERSION=2`, `DB_ENCRYPTION_INDEX_KEY` ≠ APP_KEY).
 - Commands `encryptable:encryptModel`, `encryptable:decryptModel`, `encryptable:migrateToV2`.
 
-## laravel-payment-bni — `elgibor-solution/laravel-payment-bni`
-- Namespace `ESolution\BNIPayment`. Migrations: **publish** (`bni-migrations`). Paid event `Events\BniBillingPaid`.
-- Permissions: none (callbacks only). Command `bni:reconcile`.
+## laravel-payment-bni — `elgibor-solution/laravel-payment-bni` ^3.0
+- Namespace `ESolution\BNIPayment`. Migrations: **publish** (`bni:install`). Paid event `Events\BniBillingPaid`
+  implements `PaymentReceived`; `BniPaymentReceived` renamed `BniVaNotificationReceived` (not "paid").
+- Routes `bni.routes` = `enabled`, `prefix` (`BNI_ROUTE_PREFIX`, ''), `webhook_middleware`, `mock`; removed
+  `routes.middleware`, `qris.path_generate_qr`, `qris.path_query_payment`, `BniQrisClient::createDynamic()` /
+  `inquiryStatus()`.
+- Permissions: none (callbacks only). Command `bni:reconcile` (per tenant: uses `TenantResolver::current()`).
 - Testing (≥ 2.4.0): `Testing\BniFake::fake()` (test credentials in `config('bni.*')`, VA + QRIS hosts;
   `failNext($op)`, `markVaPaid($trxId)`, `markQrisPaid($ref)`, `assertVaCreated/Updated/Inquired`, `assertQrGenerated`,
   `assertQrQueried`, `assertNothingSent`); `Testing\BniCallback::vaPaid($billing)`, `qrisPaid($billing)`,
   `qrisFailed($billing, '06')`, `accessToken()`, `->forTenant($id)`, `->legacy()`. No factories.
 
-## laravel-payment-bri — `elgibor-solution/laravel-payment-bri`
-- Namespace `ESolution\BriPayments`. Migrations: **publish** (`bri-migrations`).
-- Paid events: `BrivaPaymentNotified` / `BrivaPaymentTenantNotified` and `QrisPaymentPaid` (≥ 3.2.0, check
-  `billVerified`). `QrisPaymentNotified` / `...TenantNotified` also fire for non-`00` statuses (`isPaid()`).
+## laravel-payment-bri — `elgibor-solution/laravel-payment-bri` ^4.0
+- Namespace `ESolution\BriPayments`. Migrations: **publish** (`bri:install`; tag aliases `bri-payments-*` removed).
+- Paid events `BrivaPaymentPaid` (replaces `BrivaPaymentNotified` + `BrivaPaymentTenantNotified`) and
+  `QrisPaymentPaid`, both implementing `PaymentReceived` (`verified()` = `billVerified`). `QrisPaymentNotified`
+  (now with `?string $tenant`; `QrisPaymentTenantNotified` removed) also fires for non-`00` statuses (`isPaid()`).
   Paid events fire once: use queued listeners.
-- Create migrations are rerun-safe since 3.2.0 (before that `bri_clients` was dropped on re-run).
+- Routes `bri.routes` = `enabled`, `prefix`, `webhook_middleware`, `endpoints.<name>.{enabled,uri}` (replaces the 7
+  per-endpoint keys); removed env `BRI_SNAP_PRIVATE_KEY_PATH` and `qris.private_key_path`.
 - Testing (≥ 3.4.0): `Testing\BriFake::fake()` (keys/secret into `config('bri')`, stubs `bri.base_url`;
   `failNext($endpoint)`, `markQrisPaid($ref)`, `assertSent($endpoint)`, `assertVaCreated`, `assertQrGenerated`,
   `assertNothingSent`), `BriFake::client($tenant)` (`bri_clients` row with the fake keys);
   `Testing\BriCallback::brivaPaid($vaLog)`, `qrisPaid($qrisLog)`, `token()`, `->with([...])`, `->tenant($t)`.
 
-## laravel-payment-bca — `elgibor-solution/laravel-payment-bca`
-- Namespace `ESolution\BCAPayment`. No migrations, routes or events. Outbound client only
+## laravel-payment-bca — `elgibor-solution/laravel-payment-bca` ^2.4 (minor)
+- Namespace `ESolution\BCAPayment`. No migrations, routes or events. `bca:install`. Outbound client only
   (`Facades\Bca`: `token`, `inquiry`, `payment`, `paymentStatus`). `payment()` is never retried.
   `partnerServiceId` is required in all three payloads (≥ 2.2.2; blank → `BcaException`).
 - Testing (≥ 2.3.0): `Testing\BcaFake::fake($overrides)` (fills test credentials, verifies signatures;
@@ -119,15 +166,19 @@ provider host or hand-roll signatures where a fake exists.
   `assertPaymentSent`, `assertStatusChecked`, `assertPaymentSentTimes($n)`, `assertNothingSent`). No inbound builder
   (no inbound routes).
 
-## laravel-whatsapp — `elgibor-solution/laravel-whatsapp-meta`
-- Namespace `ESolution\WhatsApp`. Migrations: auto. Facade `WhatsApp` (`sendText`, `sendTemplate`, ...,
+## laravel-whatsapp — `elgibor-solution/laravel-whatsapp-meta` ^3.0
+- Namespace `ESolution\WhatsApp`. Migrations: auto. `whatsapp:install`. Routes `whatsapp.routes` = `enabled`, `prefix`
+  `whatsapp`, `middleware`, `webhook_middleware` (removed top-level `routes_prefix`, `routes_middleware`,
+  `webhook_middleware`; `tenant_attribute` / `WHATSAPP_TENANT_ATTRIBUTE`; `WhatsappAccount::tenantOf()` →
+  `TenantResolver::forUser()`). Facade `WhatsApp` (`sendText`, `sendTemplate`, ...,
   `createToken`, `consumeToken`). Needs a queue worker and `whatsapp:broadcast-run` every minute: ≥ 2.4.0 it also
   re-dispatches broadcast messages still `queued` after `broadcast.stuck_after_minutes` (30,
   `WHATSAPP_BROADCAST_STUCK_AFTER_MINUTES`, 0 = off; lost jobs). `sending` messages are never re-sent.
-- Queues (≥ 2.2.0): `queue_connection` (`WHATSAPP_QUEUE_CONNECTION`, null = app default) and `queue` (queue name,
-  `WHATSAPP_QUEUE`; using it as a connection name is deprecated). Broadcast chunks retry
+- Queues: `queue_connection` (`WHATSAPP_QUEUE_CONNECTION`, null = app default) and `queue` (queue name only,
+  `WHATSAPP_QUEUE`; a value naming a queue connection throws `LegacyConfigException` while the connection is unset). Broadcast chunks retry
   `broadcast.max_retries` (3) times, `broadcast.retry_delay_seconds` (30) apart.
-- String events `whatsapp.token.verified`, `whatsapp.token.verified.{type}`, `whatsapp.call_permission.updated`.
+- Class events `Events\TokenVerified` (`$event->token`, filter on `->type`) and `Events\CallPermissionUpdated`
+  (`from`, `status`, `expiresAt`, ..., `tenantId`). The old string events are gone.
 - Permissions: 25 `WhatsApp.*` abilities from `config('whatsapp.permissions')` (see its AGENTS.md).
 - Testing (≥ 2.4.0): `Testing\WhatsAppFake::fake()` (Graph API at `whatsapp.base_url`, random `app_secret` /
   `webhook_verify_token`; `failNext('send', 401)`, `assertMessageSent($to, fn)`, `assertMessageNotSent`,
@@ -136,9 +187,11 @@ provider host or hand-roll signatures where a fake exists.
   `inbound(...)`, `->withSecret('wrong')`, `->unsigned()`. Factories `WhatsappAccount::factory()` (`default()`),
   `WhatsappMessage::factory()`. Sends run in `SendMessageJob`: sync queue in tests.
 
-## laravel-email — `elgibor-solution/laravel-email`
-- Namespace `ESolution\LaravelEmail`. Migrations: auto. Config key `esolution_email` (`config/esolution_email.php`, ≥ 2.2.0;
-  a published old `config/laravel_email.php` is merged **on top**, so its values win; deprecated until 3.0). Route names stay `laravel_email.*`. Needs a queue worker.
+## laravel-email — `elgibor-solution/laravel-email` ^3.0
+- Namespace `ESolution\LaravelEmail`. Migrations: auto. `laravel-email:install`. Config key `esolution_email`
+  (`config/esolution_email.php`); the `laravel_email` merge shim is removed (a leftover `config/laravel_email.php`
+  throws: move its values). Routes `esolution_email.routes` (`enabled`, `prefix` `laravel-email`, `middleware`,
+  `send_throttle`, `webhook_middleware`, `public_middleware`). Route names stay `laravel_email.*`. Needs a queue worker.
 - Permissions: `Email.Templates.{View,Create}`, `Email.Broadcasts.{Create,Edit,Send}`, `Email.Suppressions.{View,Create,Delete}`.
 - No Laravel events. Command `laravel-email:requeue-stuck`.
 - Testing (≥ 2.4.0): `Testing\SendGridFake::fake($overrides)` replaces only the SendGrid call (the SDK uses curl,
@@ -147,16 +200,21 @@ provider host or hand-roll signatures where a fake exists.
   (`delivered`, `bounce`, `open`, `click`, `dropped`, `spamreport`, ...), `->add(...)`, `->signedAt($ts)`,
   `->withInvalidSignature()`, `->unsigned()`. Factories `EmailTemplate`, `Broadcast`, `BroadcastRecipient`.
 
-## laravel-chatwoot — `elgibor-solution/laravel-chatwoot`
-- Namespace `ESolution\Chatwoot`. Migrations: publish (`chatwoot-migrations`), only for `CHATWOOT_CONFIG_SOURCE=database`.
+## laravel-chatwoot — `elgibor-solution/laravel-chatwoot` ^3.0
+- Namespace `ESolution\Chatwoot`. Migrations: publish (`chatwoot:install --database-config`), only for
+  `CHATWOOT_CONFIG_SOURCE=database`. Routes `chatwoot.routes` (`prefix` = `CHATWOOT_PREFIX`); removed top-level
+  `prefix`, `middleware`.
 - Permissions: `Chatwoot.Resources.View`, `Chatwoot.Messages.Send`, `Chatwoot.Resources.Edit`. No events.
 
-## laravel-botpress — `elgibor-solution/laravel-botpress`
-- Namespace `ESolution\Botpress`. Migrations: **publish once** (`botpress-migrations`, conversations table required);
-  never re-publish: copies get new timestamps and have no `hasTable` guard.
+## laravel-botpress — `elgibor-solution/laravel-botpress` ^3.0
+- Namespace `ESolution\Botpress`. Migrations: **publish** (`botpress:install`, conversations table required); fixed
+  filenames since 2.1.1, so re-publishing keeps existing files. Routes `botpress.routes` (`prefix` =
+  `BOTPRESS_ROUTE_PREFIX`); removed `route_prefix`, `route_middleware`.
 - Permissions: `Botpress.Conversations.View`, `Botpress.Conversations.Send`. No events.
 
-## laravel-delivery-gosend — `elgibor-solution/laravel-delivery-gosend`
+## laravel-delivery-gosend — `elgibor-solution/laravel-delivery-gosend` ^3.0
+- `gosend:install`. Routes `gosend.routes` = `enabled`, `prefix` `gosend`, `webhook_middleware` (removed
+  `routes.middleware`).
 - Namespace `ESolution\GoSend`. Migrations: auto; **don't publish** `gosend-migrations` (not recommended; ≥ 2.0.3 the
   migration is anonymous and skips an existing table). Facade `GoSend` (`estimatePrice`, `createBooking`,
   `getStatusByOrderNo`, `getStatusByStoreOrderId`, `cancelBooking`, `withConfig`).
@@ -168,10 +226,12 @@ provider host or hand-roll signatures where a fake exists.
   `Testing\GoSendWebhook::confirmed|driverFound|pickedUp|delivered|cancelled|noDriver($delivery)`, `->at($time)`,
   `->withToken('wrong')`, `->withoutToken()`. Factory `GoSendDelivery::factory()`. Webhook queues `ProcessWebhook`.
 
-## laravel-loki-logging — `elgibor-solution/laravel-loki-logging` (default branch `master`)
-- Namespace `ESolution\LaravelLokiLogging`. No migrations. Config key `l3` (rename deferred to next major).
+## laravel-loki-logging — `elgibor-solution/laravel-loki-logging` ^3.0 (default branch `master`)
+- Namespace `ESolution\LaravelLokiLogging`. No migrations. `loki:install`. Config key `loki` (`config/loki.php`; an
+  old `config/l3.php` throws, rename it; tag alias `laravel-loki-logging` removed). Class names `L3Logger`,
+  `L3ServiceProvider`, `L3Persister` unchanged.
 - Channel `'loki' => ['driver' => 'monolog', 'handler' => \ESolution\LaravelLokiLogging\L3Logger::class]`;
   schedule `loki:persist` every minute. Empty `LOG_SERVER` = handler disabled.
-- Testing (≥ 2.3.0): `Testing\LokiFake::fake($overrides)` (stubs `<l3.loki.server>/loki/api/v1/push`, batch size 1;
+- Testing (≥ 2.3.0): `Testing\LokiFake::fake($overrides)` (stubs `<loki.loki.server>/loki/api/v1/push`, batch size 1;
   `assertLogged($level, fn ($message, $context) => ...)`, `assertNotLogged`, `assertNothingPushed`, `logged()`,
   `failNext()`). The app must still route records to an `L3Logger` channel.

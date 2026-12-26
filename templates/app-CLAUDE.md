@@ -2,8 +2,10 @@
 
 <One line: what the app does, who uses it.>
 
-Laravel app built on the elgiborsolution packages. Skills: plugin `esol@elgiborsolution`
-(`/esol:esol-start` first in a new session).
+Laravel app built on the elgiborsolution packages (majors of 2026-12-26: PHP ^8.3, Laravel 12/13,
+`elgibor-solution/laravel-support` ^1.1). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
+session). Package catalog and version matrix: https://github.com/elgiborsolution/.github (`CATALOG.md`,
+`COMPATIBILITY.md`).
 
 ## Modules → packages
 
@@ -11,6 +13,7 @@ Keep only the rows this app uses; add the app's own modules.
 
 | App module | Package (composer name) | Docs (installed version) |
 |---|---|---|
+| Shared contracts (envelope, tenancy, payments) | `elgibor-solution/laravel-support` | `vendor/elgibor-solution/laravel-support/README.md` |
 | Auth, roles, permissions | `elgibor-solution/laravel-authentication` | `vendor/elgibor-solution/laravel-authentication/AGENTS.md` |
 | Accounting / GL | `elgibor-solution/laravel-accounting` | `vendor/elgibor-solution/laravel-accounting/AGENTS.md` |
 | Inventory | `elgibor-solution/laravel-inventory` | `vendor/elgibor-solution/laravel-inventory/AGENTS.md` |
@@ -24,7 +27,7 @@ Keep only the rows this app uses; add the app's own modules.
 
 Read the package `AGENTS.md` before using its API, and `vendor/<package>/docs/openapi.json` for package routes
 (request/response shapes, required ability in `x-permission`) instead of guessing. Use only classes, methods, config keys, commands and
-events that exist there or in `vendor/<package>/src`.
+events that exist there or in `vendor/<package>/src`. Upgrading a package across a major: its `UPGRADE.md`.
 
 ## Rules
 
@@ -32,18 +35,27 @@ events that exist there or in `vendor/<package>/src`.
   `bcadd`, `bccomp`). Never float, `round()`, or `==` on amounts.
 - Permissions: `Module.Resource.Action` (three PascalCase segments) in a config `permissions` key;
   routes guarded with `can:`; run `php artisan authentication:sync-permissions` after adding names.
-- Tenant from the authenticated user / package resolver, never from the `X-Tenant` header or request body.
+- Tenant: `app(ElgiborSolution\Support\Tenancy\TenantResolver::class)` (`current()`, `forUser()`, `allows()`), never
+  the `X-Tenant` header or request body read directly. Cross-tenant access only through the Gate
+  `elgibor.tenant-access` (`fn ($user, string $tenantId) => ...`); without it a named tenant must equal the user's
+  `ELGIBOR_TENANT_USER_ATTRIBUTE` (default `tenant_id`). Jobs, queued listeners and commands:
+  `runAs($tenantId, fn () => ...)`.
+- Responses: `ELGIBOR_RESPONSE_ENVELOPE` = <true|false> for this app (default false). On, package API routes answer
+  `{status, message, data, errors}` (+ `meta`); app routes use `ApiResponse` the same way. Clients and tests follow it.
+- Config: override package config with small files (keep `routes.prefix` if you override `routes`). A removed or
+  renamed key / env var throws `LegacyConfigException`: fix it as the message says, never silence it.
 - Webhooks: verify signature first, unique external reference, repeat = no-op; listeners idempotent.
 - WhatsApp: schedule `whatsapp:broadcast-run` every minute (also re-dispatches broadcast messages stuck in
   `queued` after `whatsapp.broadcast.stuck_after_minutes`, default 30).
-- Payments: the app writes its own journal in a queued listener on the paid event (no bridge package):
-  `journalByMapping()` with a stable `idempotency_key` from the bank transaction id, outside any outer
-  `DB::transaction`. BRI QRIS: `QrisPaymentPaid`; BNI: `BniBillingPaid`.
+- Payments: the app writes its own journal in ONE queued listener on `ElgiborSolution\Support\Payments\PaymentReceived`
+  (BNI `BniBillingPaid`, BRI `BrivaPaymentPaid` / `QrisPaymentPaid`; no bridge package): `journalByMapping()` with
+  `idempotency_key` = `$payment->idempotencyKey()`, outside any outer `DB::transaction`; use the getters
+  (`amount()`, `verified()`, `tenant()`). Events are classes: string listeners never fire.
 - Posted journals / inventory documents are immutable: correct with `reverse()`.
 - Released migrations are never edited: new migration with `Schema::hasTable` / `hasColumn` guards.
-- Publish-only package migrations (bni, bri, chatwoot): `vendor:publish --tag=<pkg>-migrations`
-  after every upgrade.
-- laravel-botpress: publish `botpress-migrations` once; never re-publish (duplicates break `migrate`).
+- Install / re-install a package with `php artisan <pkg>:install` (idempotent; publishes config and publish-only
+  migrations, prints next steps). Publish-only migrations (bni, bri, chatwoot, botpress): re-run it after every
+  upgrade (existing files are kept), then `php artisan migrate`.
 
 ## Commands
 

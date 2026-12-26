@@ -1,4 +1,6 @@
-# BNI — elgibor-solution/laravel-payment-bni (`ESolution\BNIPayment`)
+# BNI — elgibor-solution/laravel-payment-bni ^3.0 (`ESolution\BNIPayment`)
+
+Install: `php artisan bni:install` (config + migrations, idempotent), then `php artisan migrate`.
 
 ## Env
 
@@ -45,7 +47,7 @@ $qrContent = $res['qrContent'] ?? null;
 // status pull (settles via BniBillingSettler): (new BniQrisClient())->queryPayment($invoice->number);
 ```
 
-## Callback routes (public, `bni.routes.middleware` = `['api']`)
+## Callback routes (public, `bni.routes.webhook_middleware` = `['api']`, prefix `bni.routes.prefix` = `BNI_ROUTE_PREFIX`)
 
 Exact bodies, headers and replies: `vendor/elgibor-solution/laravel-payment-bni/docs/openapi.json` (≥ 2.3.0;
 the Postman collection was removed).
@@ -66,10 +68,14 @@ Idempotency key `bni_callback_logs.external_id` (`va:{trx_id}:{payment_ntb}` /
 
 ## Events (`ESolution\BNIPayment\Events\`)
 
-- `BniBillingPaid(BniBilling $billing, $tenantId = null)` — **the paid event**, once, after commit
-  (callback, `bni:reconcile` or `queryPayment`).
+- `BniBillingPaid(BniBilling $billing, $tenantId = null, ?string $channel = null, array $payload = [])` — **the
+  paid event**, implements `ElgiborSolution\Support\Payments\PaymentReceived`; once, after commit (callback,
+  `bni:reconcile` or `queryPayment`). Getters (snapshot at settle time): `provider()` `bni`, `channel()` `va`/`qris`,
+  `reference()` = `trx_id`, `amount()` = `payment_amount` (cumulative for `i` bills), `verified()` always true,
+  `tenant()`, `idempotencyKey()` e.g. `bni:va::INV-1`. `$event->billing` is the row as it was at settlement (not
+  re-fetched in queued listeners).
 - `BniPaymentMismatch($billing, string $paidAmount, array $payload, $tenantId)` — amount rule failed, bill unpaid.
-- `BniPaymentReceived(array $payload, int $apiCallId)` — raw verified VA notification (not "paid").
+- `BniVaNotificationReceived(array $payload, int $apiCallId)` (renamed from `BniPaymentReceived` in 3.0) — raw verified VA notification (not "paid").
 - `BniBillingExpired($billing)` — from `bni:reconcile`.
 
 Schedule: `bni:reconcile {--limit=100}` is auto-scheduled on `bni.schedule.cron` when `bni.schedule.enabled`.
@@ -86,6 +92,7 @@ use ESolution\BNIPayment\Clients\BniVaClient;
 use ESolution\BNIPayment\Events\BniBillingPaid;
 use ESolution\BNIPayment\Models\BniBilling;
 use ESolution\BNIPayment\Testing\{BniFake, BniCallback};
+use ElgiborSolution\Support\Payments\PaymentReceived;
 
 $bni = BniFake::fake();                       // test credentials in config('bni.*'), call before your own Http::fake
 Event::fake([BniBillingPaid::class]);
@@ -98,6 +105,7 @@ $paid = BniCallback::vaPaid(BniBilling::where('trx_id', 'INV-1')->first());
 $paid->send($this)->assertJson(['status' => '000']);
 $paid->send($this)->assertJson(['status' => '000']);   // redelivery: no-op
 Event::assertDispatchedTimes(BniBillingPaid::class, 1);
+Event::assertDispatched(BniBillingPaid::class, fn (PaymentReceived $p) => $p->idempotencyKey() === 'bni:va::INV-1');
 ```
 
 - QRIS: `BniCallback::qrisPaid($billing)` / `qrisFailed($billing, '06')` (bill needs `qris_reference_no`, e.g. from

@@ -22,8 +22,12 @@ cat vendor/<composer-name>/AGENTS.md      # e.g. vendor/elgibor-solution/laravel
 ```
 
 For HTTP routes, read `vendor/<composer-name>/docs/openapi.json` (OpenAPI 3.1): exact request bodies,
-responses, auth and the required ability per operation in `x-permission`. Shipped by laravel-approval-flow, laravel-auth, laravel-2fa, laravel-form-builder, laravel-report-builder, laravel-payment-bni, laravel-payment-bri, laravel-whatsapp, laravel-chatwoot, laravel-botpress, laravel-delivery-gosend, laravel-email;
-not (yet) by accounting, inventory, bca, database-encryption, loki-logging. Don't guess payloads or abilities.
+responses (both shapes, see rule 8), auth and the required ability per operation in `x-permission`. Shipped by
+every package with routes (approval-flow, auth, 2fa, accounting, form-builder, report-builder, payment-bni,
+payment-bri, whatsapp, chatwoot, botpress, delivery-gosend, email); inventory, bca, database-encryption and
+loki-logging have no routes. Upgrading from an older major: `vendor/<composer-name>/UPGRADE.md`. Catalog and
+version matrix: `https://github.com/elgiborsolution/.github` (`CATALOG.md`, `COMPATIBILITY.md`). Don't guess
+payloads or abilities.
 
 ```bash
 jq '.paths | to_entries[] | {path: .key, ops: (.value | map_values(.["x-permission"]?))}' vendor/<composer-name>/docs/openapi.json
@@ -34,6 +38,9 @@ Only use classes, methods, config keys, commands and events that appear there or
 Full package map with permissions and gotchas: [packages.md](packages.md).
 
 ## 3. Which package for which need
+
+Current majors (2026-12-26): every package requires PHP ^8.3, Laravel 12 or 13 and
+`elgibor-solution/laravel-support` ^1.1 (shared envelope, tenancy, payments and legacy-config contracts).
 
 | Need | Repo | Composer name |
 |---|---|---|
@@ -65,6 +72,7 @@ inventory → accounting and inventory → approval-flow (see `esol-inventory-fl
 ## 4. After installing or upgrading any package
 
 ```bash
+php artisan <pkg>:install                               # publish config/migrations, prints next steps (idempotent)
 php artisan migrate
 php artisan authentication:sync-permissions --dry-run   # see what would be created
 php artisan authentication:sync-permissions             # create missing permission rows
@@ -76,11 +84,25 @@ unless `authentication.permission_discovery` is `false`. It only adds rows; it n
 Discovered names that are not `Module.Resource.Action` are skipped with a warning; an invalid name in
 `authentication.permissions` or on the CLI makes the whole command fail and create nothing.
 
-Publish-only migrations (`migrate` alone does nothing): laravel-payment-bni (`--tag=bni-migrations`),
-laravel-payment-bri (`--tag=bri-migrations`), laravel-chatwoot (`--tag=chatwoot-migrations`, only for `config_source=database`),
-laravel-botpress (`--tag=botpress-migrations`). Re-publish bni/bri/chatwoot after every upgrade that adds a
-migration. **Botpress: publish once, never re-publish** (each publish writes new timestamped copies without
-`hasTable` guards, so `migrate` then fails on existing tables).
+Install commands: `authentication:install`, `2fa:install`, `accounting:install`, `inventory:install`,
+`approval:install`, `datasources:install`, `advanced-reports:install`, `database-encryption:install`,
+`bni:install`, `bri:install`, `bca:install`, `whatsapp:install`, `chatwoot:install`, `botpress:install`,
+`gosend:install`, `laravel-email:install`, `loki:install`. Each publishes the package config (plus publish-only
+migrations / views), keeps existing files unless `--force`, never migrates or edits `.env`, and only warns about
+stale config of its own package (stale config of another package still throws), so it is also the way to
+republish after an upgrade.
+
+Publish-only migrations (`migrate` alone does nothing): laravel-payment-bni, laravel-payment-bri, laravel-chatwoot
+(only for `config_source=database`; `chatwoot:install --database-config`), laravel-botpress. Re-run the install
+command (or `vendor:publish --tag=<pkg>-migrations`) after every upgrade; existing files are kept (botpress ≥ 2.1.1
+uses fixed filenames, so re-publishing is safe).
+
+**Stale config fails loudly.** A removed or renamed config key or env var of an older major (e.g. `config/l3.php`,
+`config/laravelDatabaseEncryption.php`, `config/laravel_email.php`, a published `routes` array without `prefix`,
+`ACCOUNTING_TENANCY_REQUIRE_GATE`) throws `ElgiborSolution\Support\Exceptions\LegacyConfigException` on HTTP, in
+workers, scheduled commands, `route:cache`/`config:cache` and `migrate`. Only maintenance commands (`about`,
+`list`, `config:clear`, `vendor:publish`, ...) and the package's own `<pkg>:install` warn. Fix what the message
+lists (it links the package `UPGRADE.md`); never catch or silence it.
 
 ## 5. Rules (apply to all app code)
 
@@ -92,9 +114,13 @@ migration. **Botpress: publish once, never re-publish** (each publish writes new
    (`Sales.Orders.Create`, `Accounting.Journals.Reverse`). Put them in your config under a
    `permissions` key, guard routes with `->middleware('can:...')` or `Gate::authorize(...)`.
    laravel-authentication's `Gate::before` grants any such ability the user's active role has.
-3. **Tenant comes from a resolver / the authenticated user, never a raw `X-Tenant` header.**
-   approval-flow: `IdentityResolver`; accounting: `accounting-tenant-access` Gate;
-   form-builder: `datasources.select-tenant` Gate; report-builder: `security.tenant_resolver`.
+3. **Tenant comes from `ElgiborSolution\Support\Tenancy\TenantResolver`, never a raw `X-Tenant` header.**
+   One block for every package: `config('elgibor.tenancy')`, user attribute `ELGIBOR_TENANT_USER_ATTRIBUTE`
+   (default `tenant_id`). A tenant named by `X-Tenant` / `{tenantId}` on a package route is accepted only when the
+   Gate `elgibor.tenant-access` (`fn ($user, string $tenantId): bool`, receives the key string) allows it, or,
+   without the Gate, when it equals the user's own tenant; else 403. Jobs, queued listeners, schedules and commands
+   have no request user: `app(TenantResolver::class)->runAs($tenantId, fn () => ...)`. Service calls without a
+   user: your own service-auth middleware sets the request attribute `elgibor.trusted_tenant`.
 4. **Webhooks/callbacks are idempotent and verified.** Signature first (timing-safe), then a
    unique external reference; a repeat is a no-op success. Listeners on package events must be
    idempotent too (approval-flow outbox is at-least-once). Journals written from a retryable source
@@ -106,6 +132,17 @@ migration. **Botpress: publish once, never re-publish** (each publish writes new
 7. Multi-step writes in `DB::transaction` with `lockForUpdate` on the row you dedupe on. Exception:
    call `journalByMapping()` with its `idempotency_key` outside your transaction (inside one a concurrent
    duplicate throws `DuplicateJournalException`).
+8. **Response envelope is opt-in, one switch per app.** `ELGIBOR_RESPONSE_ENVELOPE` (default `false`): off, every
+   package answers exactly as its previous major; on, package API routes answer
+   `{status, message, data, errors}` (+ `meta` for paginated lists, `code` for domain errors) and render their
+   exceptions the same way. Webhooks, HTML routes and host routes never change. Write clients and tests for the
+   shape the app chose; app routes can match with `ApiResponse` + `PackageRoutes::marker('app')`.
+9. **Package routes are configured, not re-registered.** `config('<key>.routes')` = `enabled`, `prefix`,
+   `middleware` (`webhook_middleware` for callbacks); signature checks and `can:` abilities stay in package code.
+   Override with a small config file that keeps `prefix`.
+10. **Events are classes.** Bank paid events implement `ElgiborSolution\Support\Payments\PaymentReceived`
+   (listen once to the interface, journal with `idempotencyKey()`); approval-flow and WhatsApp dispatch class
+   events. String and wildcard listeners, and listeners on an abstract base class, never fire.
 
 ## 6. Next skill
 

@@ -3,7 +3,8 @@
 A Claude Code plugin marketplace for Laravel apps built on the elgiborsolution packages
 (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-payment-bni/bri/bca,
 laravel-form-builder, laravel-report-builder, laravel-whatsapp-meta, laravel-email, and the others).
-It helps developers and AI agents work faster and ship fewer bugs.
+It helps developers and AI agents work faster and ship fewer bugs. Version 0.5.0 targets the package majors
+released 2026-12-26 (PHP ^8.3, Laravel 12/13, `elgibor-solution/laravel-support` ^1.1); see [CHANGELOG.md](CHANGELOG.md).
 
 Marketplace `elgiborsolution`, one plugin `esol`:
 
@@ -11,7 +12,7 @@ Marketplace `elgiborsolution`, one plugin `esol`:
 |---|---|
 | `/esol:esol-start` | Find your way around an app: which package covers what, read the package's `AGENTS.md` first, sync permissions, core rules |
 | `/esol:esol-new-module` | Add a CRUD/business module: permissions in config + sync, `can:` routes, approval-flow, builders, feature tests |
-| `/esol:esol-add-payment` | Wire BNI/BRI/BCA VA or QRIS: install, env, callbacks, paid events, the app's own journal, idempotency, tests |
+| `/esol:esol-add-payment` | Wire BNI/BRI/BCA VA or QRIS: `<bank>:install`, env, callbacks, one `PaymentReceived` listener, the app's own journal keyed on `idempotencyKey()`, tests |
 | `/esol:esol-inventory-flow` | Inventory documents: create → approve → post, accounting bridge, reversal, `inventory:accounting:sync` |
 | `/esol:esol-review` | Review a diff and list findings with `file:line` (money, permissions, tenancy, SQL, webhooks, migrations, tests) |
 | `/esol:esol-release` | Package maintainers: CHANGELOG, semver, tag prefix, CI, GitHub release, Packagist, inventory distribution (runs only when you call it) |
@@ -91,8 +92,8 @@ Rules for skill content:
   source (`https://github.com/elgiborsolution/<repo>`, default branch). Check before you add it.
 - Keep each `SKILL.md` under about 250 lines. Move detail to a reference file next to it.
 - Put unreleased package changes in [PENDING.md](PENDING.md), not in skills, until they are tagged.
-- Bump `version` in `plugins/esol/.claude-plugin/plugin.json` when you publish changes. Installed users stay
-  on the old version until it changes.
+- Bump `version` in `plugins/esol/.claude-plugin/plugin.json` when you publish changes, with a
+  [CHANGELOG.md](CHANGELOG.md) entry. Installed users stay on the old version until it changes.
 
 ## Layout
 
@@ -101,6 +102,7 @@ Rules for skill content:
 plugins/esol/.claude-plugin/plugin.json
 plugins/esol/skills/<skill>/SKILL.md (+ reference files)
 templates/app-CLAUDE.md
+CHANGELOG.md
 PENDING.md
 LICENSE                                  # Apache-2.0
 ```

@@ -1,4 +1,7 @@
-# BRI — elgibor-solution/laravel-payment-bri (`ESolution\BriPayments`)
+# BRI — elgibor-solution/laravel-payment-bri ^4.0 (`ESolution\BriPayments`)
+
+Install: `php artisan bri:install` (config + migrations, idempotent), then `php artisan migrate`
+(`--database=<central>` under tenancy).
 
 ## Env and keys
 
@@ -9,7 +12,8 @@
 - BRIVA: `BRI_BRIVA_SNAP_PUBLIC_KEY_PATH`; Non-SNAP `BRI_BRIVA_INSTITUTION_CODE`, `BRI_BRIVA_NUMBER`.
 - **Outbound SNAP private key**: set `bri.common.private_key` (PEM) or `bri.common.private_key_path` in your
   published `config/bri.php`, or a `bri_clients.private_key` row. No env var maps to it;
-  `BRI_SNAP_PRIVATE_KEY_PATH` maps to `bri.qris.private_key_path`, which nothing reads.
+  `BRI_SNAP_PRIVATE_KEY_PATH` (and `bri.qris.private_key_path`) were never read and throw `LegacyConfigException`
+  since 4.0: remove them.
 - **BRIVA SNAP** needs a `bri_clients` row (tenant or `default`) with `briva_partner_service_id`,
   `briva_partner_id`, `briva_channel_id`; there is no env fallback.
 - BRIVA SNAP customer numbers use `Cache::increment`: use redis/memcached/database cache with several workers.
@@ -40,7 +44,7 @@ $res = (new QrisMultiTenantClient('default'))->generateQr($invoice->number, '150
 `QrisClient` (singleton) and Non-SNAP `BrivaClient` do not write these logs; with
 `bri.require_stored_bill = true` (default) their payments are rejected by the notify route (`404xx12`).
 
-## Notify routes (paths configurable under `bri.qris.*` / `bri.briva.*`)
+## Notify routes (`bri.routes.endpoints.<name>.{enabled,uri}`, prefix `bri.routes.prefix`, `webhook_middleware` `['api']`; `auth.b2b` is added in code)
 
 Exact bodies, headers and SNAP replies: `vendor/elgibor-solution/laravel-payment-bri/docs/openapi.json` (≥ 3.3.0).
 
@@ -57,42 +61,46 @@ rolled back so BRI may retry.
 
 ## Events (`ESolution\BriPayments\Events\`)
 
-- `QrisPaymentPaid(array $payload, array $headers, ?string $tenant = null, bool $billVerified = true)` (≥ 3.2.0):
-  **the QRIS paid event**. Verified `latestTransactionStatus` `00`, first-time, after commit, once, on single-tenant
-  (`$tenant` null) and tenant routes, dispatched before the legacy events. `billVerified` true = stored bill found,
-  amount matched, now `PAID`; false = no stored bill (only with `require_stored_bill=false`), **no amount check**.
-- `BrivaPaymentNotified` / `BrivaPaymentTenantNotified` `(array $payload, array $headers, bool $validSignature[, string $tenant])`:
-  the BRIVA paid events (BRIVA notify has no status; they fire only for a settled, first-time, amount-matching payment).
-- `QrisPaymentNotified` / `QrisPaymentTenantNotified`: notification events, also fired for non-`00` statuses;
-  `$event->isPaid()` is true only for `00`. Don't use them for fulfilment.
+- `BrivaPaymentPaid($payload, $headers, string $reference, ?string $tenant = null, bool $billVerified = true)`:
+  **the BRIVA paid event** on the single-tenant and `{tenant}` routes (replaces `BrivaPaymentNotified` +
+  `BrivaPaymentTenantNotified`). Fires only for a verified, first-time payment, once, after commit.
+- `QrisPaymentPaid($payload, $headers, ?string $tenant = null, bool $billVerified = true)`: **the QRIS paid
+  event**. Verified `latestTransactionStatus` `00`, first-time, once, before `QrisPaymentNotified`.
+- Both implement `ElgiborSolution\Support\Payments\PaymentReceived`: `provider()` `bri`, `channel()` `va`/`qris`,
+  `reference()` BRIVA `"{virtualAccountNo without spaces}:{paymentRequestId or X-EXTERNAL-ID}"` / QRIS
+  `originalReferenceNo`, `amount()` (`additionalInfo.paymentAmount` / `amount.value`, 2 decimals), `currency()`,
+  `paidAt()`, `tenant()` (null on single-tenant routes and for `''`/`'default'`; `$tenant` keeps the raw route
+  value), `verified()` = `$billVerified` (true = stored bill found, amount matched, now `PAID`; false = no stored
+  bill, only with `require_stored_bill=false`, **no amount check**), `idempotencyKey()`.
+- `QrisPaymentNotified($payload, $headers, ?string $tenant)`: notification event for every verified QRIS
+  notification, also non-`00` statuses; `$event->isPaid()` is true only for `00`. Don't use it for fulfilment.
+  (`QrisPaymentTenantNotified` is removed; `$validSignature` is gone from every event; `payload` no longer contains
+  `additionalInfo.passApp`.)
 
 Paid events are never fired again for the same payment: if a sync listener throws, the event is lost. Use
-queued listeners (`ShouldQueue`).
+queued listeners (`ShouldQueue`) on `PaymentReceived` (SKILL.md step 5). To find your invoice from a BRI payment:
 
 ```php
-use ESolution\BriPayments\Events\{BrivaPaymentNotified, QrisPaymentPaid};
+use ElgiborSolution\Support\Payments\PaymentReceived;
 use ESolution\BriPayments\Models\{BriQrisPaymentLog, BriVaPaymentLog};
 use ESolution\BriPayments\Support\SnapNotification;   // scopeTenant(): null = rows with tenant_id null/''/'default'
 
-public function handle(QrisPaymentPaid $event): void            // in a ShouldQueue listener
+public function handle(PaymentReceived $payment): void           // in a ShouldQueue listener
 {
-    $reference = (string) $event->payload['originalPartnerReferenceNo'];   // = your partnerReferenceNo
-    $amount = (string) $event->payload['amount']['value'];
-    if (! $event->billVerified) {
-        // no stored bill: compare $amount with your invoice (bccomp) before fulfilling
+    if ($payment->provider() !== 'bri') { /* other banks */ }
+    if ($payment->channel() === 'qris') {
+        $reference = (string) $payment->raw()['originalPartnerReferenceNo'];   // = your partnerReferenceNo
+        // stored bill: BriQrisPaymentLog::where('reff_id', $reference)->where('status', 'PAID')->latest('id')->first()
+    } else {
+        $va = explode(':', $payment->reference())[0];   // virtualAccountNo without spaces
+        $query = BriVaPaymentLog::where('bri_va_number_clean', $va)->where('status', 'PAID');
+        SnapNotification::scopeTenant($query, $payment->tenant());
+        $log = $query->latest('id')->first();             // $log->reff_id = your trxId, $log->amount
     }
-    // journal as in SKILL.md step 5 with 'idempotency_key' => 'bri-qris:'.$event->payload['originalReferenceNo']
-    // stored bill: BriQrisPaymentLog::where('reff_id', $reference)->where('status', 'PAID')->latest('id')->first()
-}
-
-public function handle(BrivaPaymentNotified $event): void
-{
-    $va = str_replace(' ', '', (string) $event->payload['virtualAccountNo']);
-    $requestId = (string) ($event->payload['paymentRequestId'] ?? $event->headers['X-EXTERNAL-ID'] ?? '');
-    $query = BriVaPaymentLog::where('bri_va_number_clean', $va)->where('status', 'PAID');
-    SnapNotification::scopeTenant($query, null);       // BrivaPaymentTenantNotified: $event->tenant
-    $log = $query->latest('id')->first();              // $log->reff_id = your trxId, $log->amount
-    // journal with 'idempotency_key' => "briva:{$va}:{$requestId}"
+    if (! $payment->verified()) {
+        // no stored bill: compare $payment->amount() with your invoice (bccomp) before fulfilling
+    }
+    // journal as in SKILL.md step 5 with 'idempotency_key' => $payment->idempotencyKey()
 }
 ```
 
