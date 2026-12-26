@@ -14,9 +14,12 @@ its own abilities (e.g. `Inventory.Receipts.Create`, `Inventory.Receipts.Post`, 
 
 ## 1. Setup
 
+Versions: laravel-inventory ^4.4 (PHP ^8.3). The bridges are tested with laravel-accounting ^4 and
+e-solution/laravel-approval-flow ^2 (optional packages, no composer constraint between them: keep those majors).
+
 ```bash
 composer require elgibor-solution/laravel-inventory
-php artisan vendor:publish --tag=inventory-config
+php artisan inventory:install              # publishes inventory-config (kept unless --force), prints next steps
 php artisan migrate                       # core migrations are auto-loaded; do not also publish+rename them
 php artisan inventory:validate-config
 php artisan inventory:accounting:validate # when inventory.accounting.enabled = true
@@ -72,7 +75,11 @@ $receipt->update(['inventory_document_id' => $document->id, 'status' => $documen
   `inv_documents.approval_status`; the package observer then resumes posting exactly once
   (approved → `posted`; rejected → `inventory.approval.rejection_status_map`, default `draft`).
 - Required: `approval-flow.default_status_field = 'approval_status'`, a resolvable
-  `approval-flow.identity_resolver`, active workflows + rules whose `module` is the document type.
+  `approval-flow.identity_resolver` (2.x default `Drivers\AuthIdentityResolver`; a published 1.x config naming
+  `SharedDbTenantResolver` fails with "Target class ... does not exist"), active workflows + rules whose `module`
+  is the document type.
+- Approval tenancy comes from laravel-support's `TenantResolver`: approving from a job or command needs
+  `app(TenantResolver::class)->runAs($tenantId, fn () => ...)`.
 - Never set `approved` from user input to skip approval. `Inventory::resumeApproved($id)` only works on a
   document approval-flow already approved.
 

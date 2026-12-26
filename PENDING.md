@@ -4,10 +4,9 @@ Unreleased package changes that the skills must not describe yet. Add an item wh
 an API, config key, event or command the skills mention; after the release is tagged, verify against the tagged
 source, update the skills, bump `plugins/esol/.claude-plugin/plugin.json` `version`, and remove the item.
 
-Nothing pending. Skills match each package's default branch as of 2026-12-26 (test fakes released:
-payment-bca 2.3.0, payment-bni 2.4.0, payment-bri 3.4.0, whatsapp 2.4.0, delivery-gosend 2.2.0, email 2.4.0,
-loki-logging 2.3.0).
+Nothing pending. Skills match the coordinated majors released 2026-12-26 (versions in CHANGELOG.md 0.5.0),
+checked against the released packages installed in laravel-starter.
 
-Known future work (next majors, not started): config key renames `laravelDatabaseEncryption`
-(laravel-database-encryption) and `l3` (laravel-loki-logging); removal of the deprecated `laravel_email`
-fallback (laravel-email 3.0); `docs/openapi.json` for laravel-accounting.
+Known future work (not started): unify PHP namespaces and composer vendors (`ESolution\` vs `ElgiborSolution\`,
+`e-solution/` vs `elgibor-solution/`) in one coordinated rename major; a BCA `PaymentReceived` event (minor);
+PHPStan level 6.

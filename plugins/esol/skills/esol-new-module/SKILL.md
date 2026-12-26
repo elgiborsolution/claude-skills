@@ -101,8 +101,15 @@ active role. Inside services, use `Gate::authorize(config('sales.permissions.ord
 
 - Validate at the boundary: `'total_amount' => ['required', 'decimal:0,2', 'gt:0']`, ids with `exists:`
   scoped to the tenant, enums with `Rule::in`.
-- Tenant from the authenticated user (`$request->user()->tenant_id`), never from `X-Tenant` or the body.
-  Scope every query (`where('tenant_id', ...)`) and route-model lookups.
+- Tenant from `app(ElgiborSolution\Support\Tenancy\TenantResolver::class)->current($request)` (or
+  `forUser($request->user())`), never from `X-Tenant` or the body yourself. A tenant id that arrives in the body
+  (e.g. an admin choosing a tenant) must pass `->allows($user, $tenantId)` (the `elgibor.tenant-access` Gate, or
+  equality with the user's `ELGIBOR_TENANT_USER_ATTRIBUTE`), else 403. Scope every query
+  (`where('tenant_id', ...)`) and route-model lookups. Jobs/commands: `->runAs($tenantId, fn () => ...)`.
+- Responses: follow the app's choice of `ELGIBOR_RESPONSE_ENVELOPE` so app and package routes look alike. With the
+  envelope on, return `ElgiborSolution\Support\Http\ApiResponse::success($data)` / `created()` / `paginated($query->paginate())`
+  / `error($message, $status, $errors, $code)`, and wrap the routes in `Route::group(PackageRoutes::marker('app'), ...)`
+  so exceptions render as the envelope too; off, plain `response()->json(...)`.
 - Sort/filter columns only from an allow-list; never `orderByRaw` / `whereRaw` / `DB::raw` with input.
 - Multi-step writes in `DB::transaction`; lock the row you check (`lockForUpdate`) before changing state.
 - Posted/finalized records: block update and delete; correct by a reversing record.
@@ -115,7 +122,8 @@ Use when a document needs sign-off before it takes effect. Summary (full steps i
 2. `use ESolution\ApprovalFlow\Traits\HasApprovalFlow;` on the model; optionally implement
    `ESolution\ApprovalFlow\Contracts\ProvidesApprovalData` to choose rule fields.
 3. On submit: `WorkflowEngine::checkApprovalRequired(...)` then `submit(...)` when `required`.
-4. React to `approval.completed` (string event from `approval:process-outbox`), idempotently.
+4. React to `ESolution\ApprovalFlow\Events\ApprovalCompleted` (class event from `approval:process-outbox`;
+   string listeners like `'approval.completed'` never fire in 2.x), idempotently on `$event->instanceId`.
 5. Set the approval mode: `default_mode` is `none`, so nothing requires approval until a setting
    (`PUT /api/approval-admin/settings` `{"key":"approval_flow","value":"regular"}`) or `default_mode` says `regular`.
 
@@ -130,7 +138,7 @@ outside your own `DB::transaction`, then store the journal id on your row under 
 ## 8. Feature tests (required before PR)
 
 The app `User` model must use `ElgiborSolution\Authentication\Traits\HasCustomRole` (and Passport's
-`HasApiTokens`); `elgibor-auth:install` adds both.
+`HasApiTokens`); `php artisan authentication:install` adds both (renamed from `elgibor-auth:install` in 3.0).
 
 ```php
 use ElgiborSolution\Authentication\Models\{Permission, Role};
@@ -160,7 +168,8 @@ public function test_create_stores_exact_decimal(): void
 }
 ```
 
-Cover: 401 unauthenticated, 403 without ability, other tenant's record not visible (404),
+Cover: 401 unauthenticated, 403 without ability, other tenant's record not visible (404), a foreign
+`X-Tenant` on a package route (403), the response shape the app uses (envelope on or off),
 validation (amount ≤ 0, non-numeric), state guard (edit after post rejected), idempotent retries.
 Run the whole suite (`php artisan test` / `composer test`) before opening the PR.
 
@@ -179,4 +188,5 @@ integration.
 - Two-segment (`Sales.Create`) or lowercase (`sales.orders.create`) abilities: never granted.
 - `float` casts or `'decimal'` columns compared with `==` in PHP.
 - Forgetting `authentication:sync-permissions` after adding names (the route then always 403s).
-- Trusting `tenant_id` from the request body.
+- Trusting `tenant_id` from the request body or `X-Tenant` without `TenantResolver::allows()`.
+- Hand-rolled envelope arrays (`['success' => true, ...]`): use `ApiResponse`, its shape is pinned by tests.

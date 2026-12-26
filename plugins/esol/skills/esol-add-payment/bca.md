@@ -1,6 +1,7 @@
-# BCA — elgibor-solution/laravel-payment-bca (`ESolution\BCAPayment`)
+# BCA — elgibor-solution/laravel-payment-bca ^2.4 (`ESolution\BCAPayment`)
 
-Outbound client for the BCA SNAP VA API only: **no migrations, routes, events or callbacks.**
+Outbound client for the BCA SNAP VA API only: **no migrations, routes, events or callbacks** (no `PaymentReceived`
+event in this release). Install: `php artisan bca:install` (publishes `config/bca.php`, prints the env keys).
 
 ## Env
 

@@ -33,7 +33,14 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - New names → README/AGENTS list + `authentication:sync-permissions` note (packages) or config entry (apps).
 
 **Tenancy**
-- Tenant from the authenticated user / resolver, never `$request->header('X-Tenant')` or request body.
+- Tenant from `ElgiborSolution\Support\Tenancy\TenantResolver` (`current()`, `forUser()`), never
+  `$request->header('X-Tenant')` or the request body read directly. A tenant id from input passes `allows()`.
+- Cross-tenant access goes through ONE Gate `elgibor.tenant-access` (`fn ($user, string $tenantId)`, key string).
+  Leftover Gates `accounting-tenant-access` / `datasources.select-tenant`, or config `tenant_attribute` /
+  `user_tenant_attribute` / `security.tenant_resolver`, are dead code after the majors: finding.
+- Jobs, queued listeners, schedules and commands name their tenant with `runAs($tenantId, ...)` (there is no request
+  user; the auth guard's user is never used). `TenantResolver` injected into a singleton = finding (it is scoped).
+- `elgibor.trusted_tenant` request attribute set only by the app's own service-auth middleware, never from input.
 - Every query on tenant data scoped; route-model binding can't load another tenant's record.
 - No `tenancy()->initialize()` from raw input in controllers.
 
@@ -45,9 +52,13 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - Signature verified (timing-safe `hash_equals`, timestamp window) **before** any DB write or event.
 - Idempotent: unique external reference; repeat = no-op success; event fired once, after commit.
 - Amount checked against the stored bill with bcmath before marking paid.
-- App journals: listener keyed on the payment reference with a unique row; no payment→accounting bridge
-  assumed. BRI QRIS uses `QrisPaymentPaid` (and checks `billVerified`), not `QrisPaymentNotified`; BNI uses
-  `BniBillingPaid`. Fulfilment listeners on paid events are queued (`ShouldQueue`): paid events fire once.
+- App journals: one queued listener on `ElgiborSolution\Support\Payments\PaymentReceived` keyed on
+  `idempotencyKey()`; no payment→accounting bridge assumed. It uses the getters (`amount()`, `verified()`,
+  `tenant()`), not `$event->billing` / raw payload math, and handles `verified() === false`. Not
+  `QrisPaymentNotified` or `BniVaNotificationReceived` (notifications, not settlements). Listeners on removed
+  classes (`BrivaPaymentNotified`, `BrivaPaymentTenantNotified`, `QrisPaymentTenantNotified`, `BniPaymentReceived`)
+  or string events (`'approval.completed'`, `'whatsapp.token.verified'`) never fire: finding (major).
+  Fulfilment listeners on paid events are queued (`ShouldQueue`): paid events fire once.
 - Outbound HTTP has timeouts; non-idempotent calls (BCA `payment()`, bookings) never retried.
 - Apps with laravel-whatsapp-meta schedule `whatsapp:broadcast-run` every minute (≥ 2.4.0 it also re-dispatches
   stuck `queued` broadcast messages after `broadcast.stuck_after_minutes`).
@@ -57,7 +68,7 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - No update/delete of posted journals or inventory documents; corrections by `reverse()`.
 - No query-builder mass writes to `acc_*` / `inv_*`.
 - Journal writes from retryable sources (webhooks, queued listeners, jobs, commands) carry `idempotency_key`
-  (stable per external event, e.g. `bni:<trx_id>`), and `journalByMapping()` is not wrapped in an outer
+  (stable per external event, e.g. `$payment->idempotencyKey()`), and `journalByMapping()` is not wrapped in an outer
   `DB::transaction` unless `DuplicateJournalException` is handled.
 - Multi-step writes in `DB::transaction` with `lockForUpdate` on the row being checked.
 
@@ -67,14 +78,32 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - New migrations rerun-safe (`Schema::hasTable` / `hasColumn` guards), no `Schema::hasForeignKey` (not in Laravel 12 / early 13),
   never delete user data, `down()` present.
 - Packages with publish-only migrations (bni, bri, botpress, chatwoot): publish tag covers the new file.
-- Apps: no re-published botpress migrations (duplicate timestamped copies break `migrate`).
+
+**Config, routes, responses (apps)**
+- Published package configs: removed/renamed keys (`config/l3.php`, `config/laravelDatabaseEncryption.php`,
+  `config/laravel_email.php`, a `routes` array without `prefix`, `route`/`tenancy` in accounting, `routes.api` in
+  report-builder) throw `LegacyConfigException`; removed env vars (`ACCOUNTING_TENANCY_REQUIRE_GATE`,
+  `ADVANCED_REPORTS_API_ROUTES`, `BRI_SNAP_PRIVATE_KEY_PATH`, `WHATSAPP_TENANT_ATTRIBUTE`) too. Finding (blocker if
+  it ships). Prefer small override files over full published copies.
+- Package routes changed through `<key>.routes.{enabled,prefix,middleware}`, not by re-registering package routes;
+  security middleware (signatures, `can:`) is never removed via config.
+- `ELGIBOR_RESPONSE_ENVELOPE` is one app-wide switch: a diff flipping it must update clients and tests. App code
+  that builds envelope arrays by hand instead of `ApiResponse::*` = minor.
+- Install steps use `<pkg>:install` (or the documented publish tags), and `authentication:install`, not the removed
+  `elgibor-auth:install`.
 
 **Package-only**
 - `CHANGELOG.md` entry (Keep a Changelog, dated section). Breaking change (removed/renamed public method,
   config key, route, event payload, column) → next major, with README "Upgrading".
 - README / `AGENTS.md` / `llms.txt` updated when behaviour, config, routes, permissions or events change.
 - Routes/controllers/validation changed → `docs/openapi.json` regenerated (`composer openapi`, `composer openapi:check` green).
-- Config keys: email is `esolution_email` (not `laravel_email`); encryption `laravelDatabaseEncryption`, loki `l3` unchanged.
+- Config keys: email `esolution_email`, encryption `database-encryption`, loki `loki` (the old `laravel_email`,
+  `laravelDatabaseEncryption`, `l3` are removed and asserted absent with `LegacyConfig::assertAbsent()`).
+- Phase B invariants for package changes: dual-shape responses (`ApiResponse::enabled() ? ApiResponse::x() : legacy`,
+  off mode byte-identical, both modes tested); routes via `PackageRoutes::api()` / `webhooks()` from
+  `<key>.routes`; tenancy via `TenantResolver` only; removed keys in `assertAbsent()` with old defaults; the
+  package's `<pkg>:install` declared with `LegacyConfig::installCommand()`; class events only; bank paid events
+  implement `PaymentReceived`; PHP ^8.3, illuminate ^12|^13; UPGRADE.md for every breaking change.
 - `composer validate --strict` and `composer audit` still pass.
 
 **Tests**
