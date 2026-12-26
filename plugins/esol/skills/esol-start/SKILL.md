@@ -77,8 +77,10 @@ Discovered names that are not `Module.Resource.Action` are skipped with a warnin
 `authentication.permissions` or on the CLI makes the whole command fail and create nothing.
 
 Publish-only migrations (`migrate` alone does nothing): laravel-payment-bni (`--tag=bni-migrations`),
-laravel-payment-bri (`--tag=bri-migrations`), laravel-chatwoot (only for `config_source=database`),
-laravel-botpress (`--tag=botpress-migrations`). Re-publish after every upgrade that adds a migration.
+laravel-payment-bri (`--tag=bri-migrations`), laravel-chatwoot (`--tag=chatwoot-migrations`, only for `config_source=database`),
+laravel-botpress (`--tag=botpress-migrations`). Re-publish bni/bri/chatwoot after every upgrade that adds a
+migration. **Botpress: publish once, never re-publish** (each publish writes new timestamped copies without
+`hasTable` guards, so `migrate` then fails on existing tables).
 
 ## 5. Rules (apply to all app code)
 
@@ -98,7 +100,7 @@ laravel-botpress (`--tag=botpress-migrations`). Re-publish after every upgrade t
    idempotent too (approval-flow outbox is at-least-once). Journals written from a retryable source
    (webhook, queued listener, job) pass a stable `idempotency_key` to `journalByMapping()`.
 5. **Released migrations are immutable.** Schema change = new migration with rerun-safe guards
-   (`Schema::hasTable` / `hasColumn`). No `Schema::hasForeignKey` (missing on older Laravel 12).
+   (`Schema::hasTable` / `hasColumn`). No `Schema::hasForeignKey` (not in Laravel 12 / early 13).
 6. **Posted ledger rows are immutable.** Accounting journals and inventory documents are corrected
    by `reverse()`, never update/delete. Never mass-write `acc_*` / `inv_*` tables with the query builder.
 7. Multi-step writes in `DB::transaction` with `lockForUpdate` on the row you dedupe on. Exception:

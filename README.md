@@ -56,9 +56,23 @@ Commit this to the app's `.claude/settings.json`:
 
 Teammates get the marketplace once they accept the workspace trust dialog for the folder. Claude Code
 ignores `extraKnownMarketplaces` in folders that are not trusted, including `-p` runs. `enabledPlugins` in
-project settings turns the plugin on, but each person still installs it on their own machine
-(`/plugin install esol@elgiborsolution`). To opt out on one machine, set `"esol@elgiborsolution": false`
-in `.claude/settings.local.json`.
+project settings turns the plugin on but does not download it: each person runs, once per clone,
+
+```bash
+claude plugin install esol@elgiborsolution --scope project
+```
+
+To opt out on one machine, set `"esol@elgiborsolution": false` in `.claude/settings.local.json`.
+
+## Update
+
+```
+/plugin marketplace update elgiborsolution      # refresh the listing (shell: claude plugin marketplace update elgiborsolution)
+```
+
+Then update the plugin from the **Installed** tab in `/plugin`, or `claude plugin update esol@elgiborsolution`.
+Choosing **Update marketplace** in the `/plugin` **Marketplaces** tab does both. Third-party marketplaces do not
+auto-update unless you set `"autoUpdate": true` next to `source` in `extraKnownMarketplaces`.
 
 Also copy [`templates/app-CLAUDE.md`](templates/app-CLAUDE.md) to the app root as `CLAUDE.md` and fill it in.
 

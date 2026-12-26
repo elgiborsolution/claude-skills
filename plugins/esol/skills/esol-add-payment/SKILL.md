@@ -1,6 +1,6 @@
 ---
 name: esol-add-payment
-description: Wire bank payments into a Laravel app with elgibor-solution/laravel-payment-bni (BNI eCollection VA, BNI QRIS), laravel-payment-bri (BRIVA SNAP, BRI QRIS) or laravel-payment-bca (BCA SNAP VA). Use when creating virtual accounts or dynamic QRIS, configuring bank env/keys, publishing payment migrations, exposing bank callback/notify URLs, marking invoices paid from BniBillingPaid / BrivaPaymentNotified / QrisPaymentNotified, posting the payment journal to laravel-accounting, making callbacks idempotent on retries, or testing payments with Http::fake and Event::fake.
+description: Wire bank payments into a Laravel app with elgibor-solution/laravel-payment-bni (BNI eCollection VA, BNI QRIS), laravel-payment-bri (BRIVA SNAP, BRI QRIS) or laravel-payment-bca (BCA SNAP VA). Use when creating virtual accounts or dynamic QRIS, configuring bank env/keys, publishing payment migrations, exposing bank callback/notify URLs, marking invoices paid from BniBillingPaid / BrivaPaymentNotified / QrisPaymentPaid, posting the payment journal to laravel-accounting, making callbacks idempotent on retries, or testing payments with Http::fake and Event::fake.
 ---
 
 # Add a bank payment channel
@@ -32,8 +32,10 @@ php artisan migrate
 ```
 
 BNI and BRI migrations are **publish-only**: `migrate` alone creates nothing. Re-publish after every
-upgrade that adds a migration. Under stancl/tenancy: BNI runs in every tenant DB (`tenants:migrate`);
-BRI tables live on the central DB (`migrate --database=<central>`, `BRI_DB_CONNECTION`).
+upgrade that adds a migration. Under stancl/tenancy: BNI initializes a tenant only on the QRIS routes
+`/api/bni/{tenantId}/snap/...`; `/bni/va/callback`, `/bni/va/payment-notification`, `/bni/qris/callback` and
+`bni:reconcile` use the central/default connection, so VA bills must live there (migrate tenant DBs too only
+for tenant QRIS). BRI tables live on the central DB (`migrate --database=<central>`, `BRI_DB_CONNECTION`).
 
 Put secrets only in `.env` (names in each bank file). Never log them, never put them in responses.
 
@@ -61,7 +63,9 @@ is not called again (the bank's retry is a duplicate), so use a queued listener 
 and make every step idempotent:
 
 1. Journal with `idempotency_key` derived from the bank transaction id (laravel-accounting ≥ 3.2.0). A retry
-   returns the original journal and writes nothing, even after the period closed.
+   returns the original journal and writes nothing, even after the period closed. Requires the 3.2.0 migration
+   (`acc_journal_entries.idempotency_key`): `php artisan migrate`, plus `tenants:migrate` where accounting
+   lives in tenant DBs (re-publish first if you published accounting migrations).
 2. **Do not wrap `journalByMapping()` in your own `DB::transaction`.** Outside a caller transaction a concurrent
    duplicate resolves to the winner; inside one it may throw
    `ESolution\LaravelAccounting\Exceptions\DuplicateJournalException` (409, retry after the transaction ends).
@@ -122,8 +126,9 @@ class RecordBniPayment implements ShouldQueue
   reject amount mismatches (BNI fires `BniPaymentMismatch` instead of paid).
 - Installment bills (BNI `billing_type` `i`): partial payments update `payment_amount` but fire no event;
   `BniBillingPaid` fires once when fully paid, with the cumulative total in `payment_amount`. To journal each
-  instalment as it arrives, listen to `BniPaymentReceived` (key `bni:{trx_id}:{payment_ntb}`) instead; it
-  fires for every verified VA notification and is not amount-checked, so validate the amount yourself.
+  instalment as it arrives you'd need `BniPaymentReceived` (key `bni:{trx_id}:{payment_ntb}`), but it fires for
+  every verified VA notification **before** settlement: even when no bill matches, the bill is already paid, or
+  the amount is wrong. Match the `BniBilling` and check the amount yourself; prefer `BniBillingPaid`.
 - `idempotency_key` per bank: BNI `bni:{$billing->trx_id}`; BRIVA
   `briva:` . `str_replace(' ', '', $p['virtualAccountNo']).':'.$p['paymentRequestId']` (fallback
   `$event->headers['X-EXTERNAL-ID']`); BRI QRIS `bri-qris:{$p['originalReferenceNo']}`; BCA `bca:{paymentRequestId}`.
@@ -147,5 +152,6 @@ class RecordBniPayment implements ShouldQueue
 - BRI < 3.2.0: the `bri_clients` create migration dropped the table first; upgrade before re-running migrations.
 - Journal calls without `idempotency_key`, or wrapped in an outer `DB::transaction`.
 - Float amounts anywhere (`(float)`, `round()`, JSON numbers you then do math on).
-- Multi-tenant BNI: on tenant routes `$event->tenantId` is set and the bill lives in the tenant DB; a
-  `ShouldQueue` listener needs tenancy initialized in the job (stancl queue bootstrapper) or must run sync.
+- Multi-tenant BNI: only the tenant QRIS notify route sets `$event->tenantId` (bill in the tenant DB); a
+  `ShouldQueue` listener then needs tenancy initialized in the job (stancl queue bootstrapper) or must run sync.
+  VA callbacks and `bni:reconcile` are central-only (`tenantId` null).

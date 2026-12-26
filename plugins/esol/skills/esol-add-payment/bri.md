@@ -72,6 +72,7 @@ queued listeners (`ShouldQueue`).
 ```php
 use ESolution\BriPayments\Events\{BrivaPaymentNotified, QrisPaymentPaid};
 use ESolution\BriPayments\Models\{BriQrisPaymentLog, BriVaPaymentLog};
+use ESolution\BriPayments\Support\SnapNotification;   // scopeTenant(): null = rows with tenant_id null/''/'default'
 
 public function handle(QrisPaymentPaid $event): void            // in a ShouldQueue listener
 {
@@ -88,8 +89,9 @@ public function handle(BrivaPaymentNotified $event): void
 {
     $va = str_replace(' ', '', (string) $event->payload['virtualAccountNo']);
     $requestId = (string) ($event->payload['paymentRequestId'] ?? $event->headers['X-EXTERNAL-ID'] ?? '');
-    $log = BriVaPaymentLog::where('bri_va_number_clean', $va)
-        ->where('status', 'PAID')->latest('id')->first();     // $log->reff_id = your trxId, $log->amount
+    $query = BriVaPaymentLog::where('bri_va_number_clean', $va)->where('status', 'PAID');
+    SnapNotification::scopeTenant($query, null);       // BrivaPaymentTenantNotified: $event->tenant
+    $log = $query->latest('id')->first();              // $log->reff_id = your trxId, $log->amount
     // journal with 'idempotency_key' => "briva:{$va}:{$requestId}"
 }
 ```

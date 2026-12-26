@@ -39,8 +39,9 @@ events that exist there or in `vendor/<package>/src`.
   `DB::transaction`. BRI QRIS: `QrisPaymentPaid`; BNI: `BniBillingPaid`.
 - Posted journals / inventory documents are immutable: correct with `reverse()`.
 - Released migrations are never edited: new migration with `Schema::hasTable` / `hasColumn` guards.
-- Publish-only package migrations (bni, bri, botpress, chatwoot): `vendor:publish --tag=<pkg>-migrations`
+- Publish-only package migrations (bni, bri, chatwoot): `vendor:publish --tag=<pkg>-migrations`
   after every upgrade.
+- laravel-botpress: publish `botpress-migrations` once; never re-publish (duplicates break `migrate`).
 
 ## Commands
 

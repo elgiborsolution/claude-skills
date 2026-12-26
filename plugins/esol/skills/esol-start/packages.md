@@ -111,16 +111,17 @@ Migrations column: **auto** = loaded by the provider (`php artisan migrate` is e
 
 ## laravel-email — `elgibor-solution/laravel-email`
 - Namespace `ESolution\LaravelEmail`. Migrations: auto. Config key `esolution_email` (`config/esolution_email.php`, ≥ 2.2.0;
-  old `laravel_email` file still merged, deprecated until 3.0). Route names stay `laravel_email.*`. Needs a queue worker.
+  a published old `config/laravel_email.php` is merged **on top**, so its values win; deprecated until 3.0). Route names stay `laravel_email.*`. Needs a queue worker.
 - Permissions: `Email.Templates.{View,Create}`, `Email.Broadcasts.{Create,Edit,Send}`, `Email.Suppressions.{View,Create,Delete}`.
 - No Laravel events. Command `laravel-email:requeue-stuck`.
 
 ## laravel-chatwoot — `elgibor-solution/laravel-chatwoot`
-- Namespace `ESolution\Chatwoot`. Migrations: publish, only for `CHATWOOT_CONFIG_SOURCE=database`.
+- Namespace `ESolution\Chatwoot`. Migrations: publish (`chatwoot-migrations`), only for `CHATWOOT_CONFIG_SOURCE=database`.
 - Permissions: `Chatwoot.Resources.View`, `Chatwoot.Messages.Send`, `Chatwoot.Resources.Edit`. No events.
 
 ## laravel-botpress — `elgibor-solution/laravel-botpress`
-- Namespace `ESolution\Botpress`. Migrations: **publish** (`botpress-migrations`, conversations table required).
+- Namespace `ESolution\Botpress`. Migrations: **publish once** (`botpress-migrations`, conversations table required);
+  never re-publish: copies get new timestamps and have no `hasTable` guard.
 - Permissions: `Botpress.Conversations.View`, `Botpress.Conversations.Send`. No events.
 
 ## laravel-delivery-gosend — `elgibor-solution/laravel-delivery-gosend`

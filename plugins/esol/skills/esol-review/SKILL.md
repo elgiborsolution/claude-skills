@@ -8,10 +8,12 @@ argument-hint: "[base-ref or PR branch]"
 
 ## 1. Get the diff and context
 
+Base ref: `$ARGUMENTS` if given, else `origin/main` (loki package: `origin/master`).
+
 ```bash
 git fetch origin
-git diff --stat origin/main...HEAD          # loki package: origin/master
-git diff origin/main...HEAD
+git diff --stat <base>...HEAD
+git diff <base>...HEAD
 ```
 
 Read the touched files fully, not just hunks. For any package API the diff calls, confirm it exists in
@@ -60,9 +62,10 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 **Migrations**
 - A migration file that exists on `origin/main` (or in a released tag) was modified: `git diff --name-status
   origin/main...HEAD -- database/migrations` showing `M` = finding (must be a new migration).
-- New migrations rerun-safe (`Schema::hasTable` / `hasColumn` guards), no `Schema::hasForeignKey`,
+- New migrations rerun-safe (`Schema::hasTable` / `hasColumn` guards), no `Schema::hasForeignKey` (not in Laravel 12 / early 13),
   never delete user data, `down()` present.
 - Packages with publish-only migrations (bni, bri, botpress, chatwoot): publish tag covers the new file.
+- Apps: no re-published botpress migrations (duplicate timestamped copies break `migrate`).
 
 **Package-only**
 - `CHANGELOG.md` entry (Keep a Changelog, dated section). Breaking change (removed/renamed public method,

@@ -13,6 +13,7 @@ Use a shared cache store (redis/database/memcached): tokens and the same-day `X-
 ```php
 use ESolution\BCAPayment\Facades\Bca;
 use ESolution\BCAPayment\Exceptions\BcaRequestException;
+use Illuminate\Support\Str;
 
 $res = Bca::inquiry([
     'partnerServiceId' => config('payments.bca.partner_service_id'),

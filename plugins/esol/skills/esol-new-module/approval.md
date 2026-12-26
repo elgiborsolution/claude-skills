@@ -65,7 +65,8 @@ Rule numeric comparisons use bcmath, so pass amounts as strings.
 ## 3. Mode, workflow and rule (admin API, needs the `Approval.*` abilities)
 
 - `default_mode` is `none` → `checkApprovalRequired()` returns `required: false` until the mode is
-  `regular` (or `instant`) via `PUT /api/approval-admin/settings` or `default_mode`.
+  `regular` (or `instant`) via `PUT /api/approval-admin/settings` with body
+  `{"key": "approval_flow", "value": "regular"}` (optional `"module": "sales-order"`), or `default_mode`.
 - `POST /api/approval-admin/workflows` (draft) → `POST /api/approval-admin/workflows/{id}/publish`.
 - `POST /api/approval-admin/rules` (draft; required `module`, `slug`, `name`, `condition_type`
   `action|field|field_detail`, `conditions`, `workflow_id` uuid; optional `priority`) →
@@ -127,8 +128,8 @@ Event::listen('approval.completed', function (string $instanceId, string $approv
 });
 ```
 
-Alternative without the outbox delay: the state driver writes `approved` / `rejected` / `cancelled` to
-`status_txt` synchronously inside the approval transaction, so a model observer on that column change
+Alternative without the outbox delay: the state driver writes `approved` / `cancelled` (and `rejected`, only
+when the workflow's `rejection_target` is `draft`, the default) to `status_txt` synchronously inside the approval transaction, so a model observer on that column change
 works too (laravel-inventory's `DocumentApprovalObserver` does this). Keep it idempotent the same way.
 
 Other events: `approval.submitted`, `approval.step_advanced`, `approval.needs_attention` (no eligible

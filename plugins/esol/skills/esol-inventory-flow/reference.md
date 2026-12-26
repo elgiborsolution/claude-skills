@@ -45,7 +45,9 @@ Core owns `status`; approval-flow owns `approval_status` (`pending_approval`, `a
         'supplier_return' => 'PURCHASE_RETURN',
         'positive_adjustment' => 'STOCK_ADJUSTMENT_PLUS',
         'negative_adjustment' => 'STOCK_ADJUSTMENT_MINUS',
-        'warehouse_transfer' => 'STOCK_TRANSFER',
+        'warehouse_transfer.intra_company' => null,          // default: no journal
+        'warehouse_transfer.cross_company' => 'STOCK_TRANSFER',
+        'warehouse_transfer' => 'STOCK_TRANSFER',             // inter-account transfers (TransferReversalService)
         // stock_count / stock_opname: set explicitly when accounting is enabled
     ],
     'document_mapping_keys' => [

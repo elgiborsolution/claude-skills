@@ -7,7 +7,7 @@ argument-hint: "<repo> <version>"
 
 # Release a package
 
-Run only when a maintainer asks. Never push to `main` directly, never force-push, never retag.
+Run only when a maintainer asks. Arguments (`$ARGUMENTS`): repo and target version, e.g. `laravel-accounting 3.3.0`. Never push to `main` directly, never force-push, never retag.
 
 ## 1. Decide the version (SemVer)
 
@@ -60,7 +60,7 @@ The PR must be merged and the `main` CI run green on the merge commit before tag
 Tag prefix: **laravel-auth uses `v`** (`v2.1.0`); every other package has **no prefix** (`3.1.1`).
 Check with `git tag --sort=-v:refname | head -3`.
 
-Existing tags are lightweight (not annotated); letting the GitHub release create the tag on the merge commit matches that:
+Let the GitHub release create the tag on the merge commit (current tags are lightweight; inventory `2.0.2` is the one annotated exception):
 
 ```bash
 git fetch origin && sha=$(git rev-parse origin/main)          # loki: origin/master
@@ -93,7 +93,8 @@ then `composer require e-solution/laravel-approval-flow:^1.2`.
 
 `.github/workflows/distribute.yml` ("Distribute Composer packages") runs on `release: published`:
 
-1. Waits up to 30 min for a successful push CI run (`ci.yml`) on the tagged commit; fails otherwise.
+1. Polls every 30 s for a successful push CI run (`ci.yml`) on the tagged commit: up to 30 min while a run is
+   still in progress, but it fails after about a minute if no run is pending and none succeeded.
 2. `php tools/release-preflight.php`, distribution tooling tests.
 3. `python tools/distribute.py build` then `publish`: one Core ZIP with all nine modules, release assets
    uploaded, cumulative catalog `inventory-packages.json` rebuilt; deployed to GitHub Pages when enabled.
@@ -105,4 +106,4 @@ reference them); use a new tag instead. Packagist/VCS installs work without Page
 ## 7. After release
 
 - Apps: bump the constraint, follow the CHANGELOG "Upgrading" notes, re-publish migrations for publish-only
-  packages (bni, bri, botpress, chatwoot), run `php artisan authentication:sync-permissions` if permissions changed.
+  packages (bni, bri, chatwoot; botpress: publish once, never re-publish), run `php artisan authentication:sync-permissions` if permissions changed.

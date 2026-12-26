@@ -117,7 +117,7 @@ Use when a document needs sign-off before it takes effect. Summary (full steps i
 3. On submit: `WorkflowEngine::checkApprovalRequired(...)` then `submit(...)` when `required`.
 4. React to `approval.completed` (string event from `approval:process-outbox`), idempotently.
 5. Set the approval mode: `default_mode` is `none`, so nothing requires approval until a setting
-   (`PUT /api/approval-admin/settings`) or `default_mode` says `regular`.
+   (`PUT /api/approval-admin/settings` `{"key":"approval_flow","value":"regular"}`) or `default_mode` says `regular`.
 
 ## 7. Posting to accounting (optional)
 
@@ -128,6 +128,9 @@ outside your own `DB::transaction`, then store the journal id on your row under 
 (pattern in the `esol-add-payment` skill, step 5). Without a key it does not dedupe.
 
 ## 8. Feature tests (required before PR)
+
+The app `User` model must use `ElgiborSolution\Authentication\Traits\HasCustomRole` (and Passport's
+`HasApiTokens`); `elgibor-auth:install` adds both.
 
 ```php
 use ElgiborSolution\Authentication\Models\{Permission, Role};

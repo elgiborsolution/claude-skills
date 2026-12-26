@@ -57,6 +57,9 @@ the Postman collection was removed).
 | POST `/api/bni/{tenantId}/snap/v1.0/access-token/b2b` | RSA `X-SIGNATURE` + `X-TIMESTAMP` |
 | POST `/api/bni/{tenantId}/snap/v1.0/qr/qr-mpm-notify` | as QRIS callback, initializes stancl tenancy |
 
+Only the two `{tenantId}` routes initialize tenancy. VA callbacks, `/bni/qris/callback` and `bni:reconcile`
+run on the central/default connection.
+
 Idempotency key `bni_callback_logs.external_id` (`va:{trx_id}:{payment_ntb}` /
 `qris:{originalReferenceNo}:{latestTransactionStatus}`). Bills become paid only through
 `Services\BniBillingSettler` (row lock + amount rule per `billing_type`).
