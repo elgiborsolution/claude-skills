@@ -76,21 +76,35 @@ Schedule: `bni:reconcile {--limit=100}` is auto-scheduled on `bni.schedule.cron`
 
 ## Testing
 
+≥ 2.4.0: `ESolution\BNIPayment\Testing\BniFake` (outbound, `Http::fake` for the BNI hosts only) and `BniCallback`
+(inbound, encrypted/signed exactly as the package verifies). Real encryption, signatures, `bni_billings` upserts,
+settlement and events run. `BniFake::fake()` and `BniCallback`'s token issuing throw `LogicException` outside the
+`testing` environment.
+
 ```php
+use ESolution\BNIPayment\Clients\BniVaClient;
 use ESolution\BNIPayment\Events\BniBillingPaid;
 use ESolution\BNIPayment\Models\BniBilling;
-use ESolution\BNIPayment\Services\BniEnc;
+use ESolution\BNIPayment\Testing\{BniFake, BniCallback};
 
-config(['bni.va_callback' => ['320' => 'secret']]);
-BniBilling::create(['trx_id' => 'INV-1', 'trx_amount' => '150000', 'billing_type' => 'c']);
+$bni = BniFake::fake();                       // test credentials in config('bni.*'), call before your own Http::fake
 Event::fake([BniBillingPaid::class]);
+app(BniVaClient::class)->createVa(            // normally via your endpoint; use the fake's client id/secret
+    ['type' => 'createbilling', 'client_id' => config('bni.client_id'), 'trx_id' => 'INV-1', 'trx_amount' => '150000', 'billing_type' => 'c'],
+    config('bni.client_id'), '', config('bni.secret'));
+$bni->assertVaCreated(fn (array $p) => $p['trx_amount'] === '150000');
 
-$this->postJson('/bni/va/callback', ['client_id' => '320', 'data' => BniEnc::encrypt(
-    ['trx_id' => 'INV-1', 'payment_amount' => '150000', 'payment_ntb' => 'NTB-1'], '320', 'secret')])
-    ->assertJson(['status' => '000']);
-
+$paid = BniCallback::vaPaid(BniBilling::where('trx_id', 'INV-1')->first());
+$paid->send($this)->assertJson(['status' => '000']);
+$paid->send($this)->assertJson(['status' => '000']);   // redelivery: no-op
 Event::assertDispatchedTimes(BniBillingPaid::class, 1);
 ```
 
-Outbound fakes: `https://api.bni-ecollection.com/*` (staging `apibeta.bni-ecollection.com`) and
-`https://merchant-api.qris-bni.com/apisnap/*`. QRIS signing helpers: package `tests/CallbackSecurityTest.php`.
+- QRIS: `BniCallback::qrisPaid($billing)` / `qrisFailed($billing, '06')` (bill needs `qris_reference_no`, e.g. from
+  `generateQr()` through the fake); `->forTenant('t1')` targets `/api/bni/{tenantId}/snap/...` (`send()` gets the
+  Bearer token from the real B2B token route). Amount mismatch: `qrisPaid($billing, ['amount' => ['value' => '1.00']])`.
+- `BniFake`: `failNext('create'|'update'|'inquiry'|'token'|'generate'|'query', 500 | '101' | ConnectionException)`,
+  `markVaPaid($trxId)` / `markQrisPaid($ref)` (drive `bni:reconcile` / `queryPayment`), `assertVaUpdated`,
+  `assertVaInquired`, `assertQrGenerated`, `assertQrQueried`, `assertNothingSent`.
+- `toRequest()` returns `[method, uri, rawBody, headers]`: change the body and keep the headers for a bad-signature test.
+- No factories: create bills through the faked clients or `BniBilling::create([...])`.

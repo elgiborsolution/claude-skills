@@ -7,6 +7,13 @@ summary for picking a package and spotting gotchas.
 Migrations column: **auto** = loaded by the provider (`php artisan migrate` is enough);
 **publish** = you must `vendor:publish --tag=...` first; **none** = no tables.
 
+**Test fakes** (app tests, see "Testing" lines below): bni ≥ 2.4.0, bri ≥ 3.4.0, bca ≥ 2.3.0, whatsapp ≥ 2.4.0,
+gosend ≥ 2.2.0, email ≥ 2.4.0, loki ≥ 2.3.0 ship `<Namespace>\Testing\*Fake` (outbound, at the HTTP/transport
+layer, so package signing, persistence and events really run) and builders for signed inbound requests
+(`->send($this)` / `->toRequest()`). Every fake throws `LogicException` outside the `testing` environment and is
+never active unless the test calls `fake()`. App tests call `Http::preventStrayRequests()` and never hit a real
+provider host or hand-roll signatures where a fake exists.
+
 ## laravel-auth — `elgibor-solution/laravel-authentication` (tags `vX.Y.Z`)
 - Namespace `ElgiborSolution\Authentication`. Migrations: auto (also publishable).
 - Install: `composer require ...`, `php artisan elgibor-auth:install`, `php artisan migrate`,
@@ -87,6 +94,10 @@ Migrations column: **auto** = loaded by the provider (`php artisan migrate` is e
 ## laravel-payment-bni — `elgibor-solution/laravel-payment-bni`
 - Namespace `ESolution\BNIPayment`. Migrations: **publish** (`bni-migrations`). Paid event `Events\BniBillingPaid`.
 - Permissions: none (callbacks only). Command `bni:reconcile`.
+- Testing (≥ 2.4.0): `Testing\BniFake::fake()` (test credentials in `config('bni.*')`, VA + QRIS hosts;
+  `failNext($op)`, `markVaPaid($trxId)`, `markQrisPaid($ref)`, `assertVaCreated/Updated/Inquired`, `assertQrGenerated`,
+  `assertQrQueried`, `assertNothingSent`); `Testing\BniCallback::vaPaid($billing)`, `qrisPaid($billing)`,
+  `qrisFailed($billing, '06')`, `accessToken()`, `->forTenant($id)`, `->legacy()`. No factories.
 
 ## laravel-payment-bri — `elgibor-solution/laravel-payment-bri`
 - Namespace `ESolution\BriPayments`. Migrations: **publish** (`bri-migrations`).
@@ -94,26 +105,47 @@ Migrations column: **auto** = loaded by the provider (`php artisan migrate` is e
   `billVerified`). `QrisPaymentNotified` / `...TenantNotified` also fire for non-`00` statuses (`isPaid()`).
   Paid events fire once: use queued listeners.
 - Create migrations are rerun-safe since 3.2.0 (before that `bri_clients` was dropped on re-run).
+- Testing (≥ 3.4.0): `Testing\BriFake::fake()` (keys/secret into `config('bri')`, stubs `bri.base_url`;
+  `failNext($endpoint)`, `markQrisPaid($ref)`, `assertSent($endpoint)`, `assertVaCreated`, `assertQrGenerated`,
+  `assertNothingSent`), `BriFake::client($tenant)` (`bri_clients` row with the fake keys);
+  `Testing\BriCallback::brivaPaid($vaLog)`, `qrisPaid($qrisLog)`, `token()`, `->with([...])`, `->tenant($t)`.
 
 ## laravel-payment-bca — `elgibor-solution/laravel-payment-bca`
 - Namespace `ESolution\BCAPayment`. No migrations, routes or events. Outbound client only
   (`Facades\Bca`: `token`, `inquiry`, `payment`, `paymentStatus`). `payment()` is never retried.
   `partnerServiceId` is required in all three payloads (≥ 2.2.2; blank → `BcaException`).
+- Testing (≥ 2.3.0): `Testing\BcaFake::fake($overrides)` (fills test credentials, verifies signatures;
+  `failNext('token'|'inquiry'|'payment'|'status', 504 | ConnectionException)`, `assertInquirySent`,
+  `assertPaymentSent`, `assertStatusChecked`, `assertPaymentSentTimes($n)`, `assertNothingSent`). No inbound builder
+  (no inbound routes).
 
 ## laravel-whatsapp — `elgibor-solution/laravel-whatsapp-meta`
 - Namespace `ESolution\WhatsApp`. Migrations: auto. Facade `WhatsApp` (`sendText`, `sendTemplate`, ...,
-  `createToken`, `consumeToken`). Needs a queue worker and `whatsapp:broadcast-run` every minute.
+  `createToken`, `consumeToken`). Needs a queue worker and `whatsapp:broadcast-run` every minute: ≥ 2.4.0 it also
+  re-dispatches broadcast messages still `queued` after `broadcast.stuck_after_minutes` (30,
+  `WHATSAPP_BROADCAST_STUCK_AFTER_MINUTES`, 0 = off; lost jobs). `sending` messages are never re-sent.
 - Queues (≥ 2.2.0): `queue_connection` (`WHATSAPP_QUEUE_CONNECTION`, null = app default) and `queue` (queue name,
   `WHATSAPP_QUEUE`; using it as a connection name is deprecated). Broadcast chunks retry
   `broadcast.max_retries` (3) times, `broadcast.retry_delay_seconds` (30) apart.
 - String events `whatsapp.token.verified`, `whatsapp.token.verified.{type}`, `whatsapp.call_permission.updated`.
 - Permissions: 25 `WhatsApp.*` abilities from `config('whatsapp.permissions')` (see its AGENTS.md).
+- Testing (≥ 2.4.0): `Testing\WhatsAppFake::fake()` (Graph API at `whatsapp.base_url`, random `app_secret` /
+  `webhook_verify_token`; `failNext('send', 401)`, `assertMessageSent($to, fn)`, `assertMessageNotSent`,
+  `assertSentCount`, `assertNothingSent`, `assertMarkedRead`, `assertTemplateCreated`, `sent()`);
+  `Testing\WhatsAppWebhook::sent|delivered|read|failed($message)`, `inboundText($from, $text, $account)`,
+  `inbound(...)`, `->withSecret('wrong')`, `->unsigned()`. Factories `WhatsappAccount::factory()` (`default()`),
+  `WhatsappMessage::factory()`. Sends run in `SendMessageJob`: sync queue in tests.
 
 ## laravel-email — `elgibor-solution/laravel-email`
 - Namespace `ESolution\LaravelEmail`. Migrations: auto. Config key `esolution_email` (`config/esolution_email.php`, ≥ 2.2.0;
   a published old `config/laravel_email.php` is merged **on top**, so its values win; deprecated until 3.0). Route names stay `laravel_email.*`. Needs a queue worker.
 - Permissions: `Email.Templates.{View,Create}`, `Email.Broadcasts.{Create,Edit,Send}`, `Email.Suppressions.{View,Create,Delete}`.
 - No Laravel events. Command `laravel-email:requeue-stuck`.
+- Testing (≥ 2.4.0): `Testing\SendGridFake::fake($overrides)` replaces only the SendGrid call (the SDK uses curl,
+  `Http::fake` cannot catch it) and sets a generated webhook key; `failNext(503 | Throwable)`, `assertSent($to, fn)`,
+  `assertNotSent`, `assertSentCount`, `assertNothingSent`, `sent()`. `Testing\SendGridWebhook::<event>($recipient)`
+  (`delivered`, `bounce`, `open`, `click`, `dropped`, `spamreport`, ...), `->add(...)`, `->signedAt($ts)`,
+  `->withInvalidSignature()`, `->unsigned()`. Factories `EmailTemplate`, `Broadcast`, `BroadcastRecipient`.
 
 ## laravel-chatwoot — `elgibor-solution/laravel-chatwoot`
 - Namespace `ESolution\Chatwoot`. Migrations: publish (`chatwoot-migrations`), only for `CHATWOOT_CONFIG_SOURCE=database`.
@@ -130,8 +162,16 @@ Migrations column: **auto** = loaded by the provider (`php artisan migrate` is e
   `getStatusByOrderNo`, `getStatusByStoreOrderId`, `cancelBooking`, `withConfig`).
 - Event `Events\GoSendStatusUpdated($delivery, $payload)`. Permissions: none (guard your own
   booking endpoints). Webhook rejects everything while `GOSEND_WEBHOOK_TOKEN` is empty.
+- Testing (≥ 2.2.0): `Testing\GoSendFake::fake($overrides)` (hosts in `gosend.base_urls`, random webhook token;
+  `failNext('price'|'booking'|'status'|'cancel', ...)`, `assertBookingCreated(fn)`, `assertPriceEstimated`,
+  `assertStatusChecked($ref)`, `assertBookingCancelled($orderNo)`, `assertSentCount($n, $op)`, `assertNothingSent`);
+  `Testing\GoSendWebhook::confirmed|driverFound|pickedUp|delivered|cancelled|noDriver($delivery)`, `->at($time)`,
+  `->withToken('wrong')`, `->withoutToken()`. Factory `GoSendDelivery::factory()`. Webhook queues `ProcessWebhook`.
 
 ## laravel-loki-logging — `elgibor-solution/laravel-loki-logging` (default branch `master`)
 - Namespace `ESolution\LaravelLokiLogging`. No migrations. Config key `l3` (rename deferred to next major).
 - Channel `'loki' => ['driver' => 'monolog', 'handler' => \ESolution\LaravelLokiLogging\L3Logger::class]`;
   schedule `loki:persist` every minute. Empty `LOG_SERVER` = handler disabled.
+- Testing (≥ 2.3.0): `Testing\LokiFake::fake($overrides)` (stubs `<l3.loki.server>/loki/api/v1/push`, batch size 1;
+  `assertLogged($level, fn ($message, $context) => ...)`, `assertNotLogged`, `assertNothingPushed`, `logged()`,
+  `failNext()`). The app must still route records to an `L3Logger` channel.

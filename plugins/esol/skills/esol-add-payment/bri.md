@@ -101,8 +101,31 @@ public function handle(BrivaPaymentNotified $event): void
 
 ## Testing
 
-Insert a `bri_clients` row and a `bri_access_tokens` row with `token = hash('sha256', $plain)`, post the
-notify body with `Authorization: Bearer $plain`, `X-TIMESTAMP`, and `X-SIGNATURE` from
-`(new \ESolution\BriPayments\Support\SnapSignature(['common' => []]))->generateSignature($path, 'POST', $plain, $secret, json_encode($body), $timestamp)`.
-See the package `tests/TestCase.php` (`issueToken()`, `snapHeaders()`) and `tests/BrivaNotificationTest.php`.
-Outbound: `Http::fake(['https://sandbox.partner.api.bri.co.id/*' => ...])`.
+≥ 3.4.0: `ESolution\BriPayments\Testing\BriFake` fakes `bri.base_url` with `Http::fake` (other hosts untouched),
+writes generated keys/secret into `config('bri')` and verifies the package's outbound signatures (401 on mismatch);
+`BriCallback` builds BRI's inbound requests signed as the package verifies them. Both refuse to run unless
+`APP_ENV=testing`.
+
+```php
+use ESolution\BriPayments\Briva\BrivaSnapClient;
+use ESolution\BriPayments\Models\BriVaPaymentLog;
+use ESolution\BriPayments\Testing\{BriFake, BriCallback};
+
+$bri = BriFake::fake();
+BriFake::client('t1');                       // bri_clients row with the fake keys (null = single-tenant)
+(new BrivaSnapClient('t1'))->createVa(['virtualAccountName' => 'Budi', 'trxId' => 'INV-1'], '50000.00');
+$bri->assertVaCreated(fn (array $body) => $body['trxId'] === 'INV-1');
+
+$bill = BriVaPaymentLog::where('reff_id', 'INV-1')->first();
+$paid = BriCallback::brivaPaid($bill);
+$paid->send($this)->assertOk();              // gets a B2B token from the real token route, then posts the notify
+$paid->send($this)->assertOk();              // redelivery: no second event
+$this->assertSame('PAID', $bill->fresh()->status);
+```
+
+- QRIS: `BriCallback::qrisPaid($qrisLog)`; `->with(['amount' => ['value' => '1.00']])` (mismatch),
+  `->with(['latestTransactionStatus' => '06'])` (not paid); `$bri->markQrisPaid($ref)` makes `qris.query` report paid.
+- `failNext()` / `assertSent()` endpoint names: `token`, `qris.generate`, `qris.query`, `va.create`, `va.update`,
+  `va.update-status`, `va.inquiry`, `va.delete`, `va.status`, `va.report`, `briva.token`, `briva`.
+- `toRequest()` returns `[method, uri, rawBody, headers]` (token inserted into `bri_access_tokens`): replace
+  `X-SIGNATURE` for a bad-signature test.

@@ -1,6 +1,6 @@
 ---
 name: esol-add-payment
-description: Wire bank payments into a Laravel app with elgibor-solution/laravel-payment-bni (BNI eCollection VA, BNI QRIS), laravel-payment-bri (BRIVA SNAP, BRI QRIS) or laravel-payment-bca (BCA SNAP VA). Use when creating virtual accounts or dynamic QRIS, configuring bank env/keys, publishing payment migrations, exposing bank callback/notify URLs, marking invoices paid from BniBillingPaid / BrivaPaymentNotified / QrisPaymentPaid, posting the payment journal to laravel-accounting, making callbacks idempotent on retries, or testing payments with Http::fake and Event::fake.
+description: Wire bank payments into a Laravel app with elgibor-solution/laravel-payment-bni (BNI eCollection VA, BNI QRIS), laravel-payment-bri (BRIVA SNAP, BRI QRIS) or laravel-payment-bca (BCA SNAP VA). Use when creating virtual accounts or dynamic QRIS, configuring bank env/keys, publishing payment migrations, exposing bank callback/notify URLs, marking invoices paid from BniBillingPaid / BrivaPaymentNotified / QrisPaymentPaid, posting the payment journal to laravel-accounting, making callbacks idempotent on retries, or testing payments with BniFake/BniCallback, BriFake/BriCallback and BcaFake.
 ---
 
 # Add a bank payment channel
@@ -135,11 +135,21 @@ class RecordBniPayment implements ShouldQueue
 
 ## 6. Tests
 
-- Outbound: `Http::fake([...])` for the bank host (hosts in each bank file).
-- Inbound: post a correctly signed/encrypted callback (helpers in each package's `tests/`), assert the
-  paid event fired once with `Event::fake([BniBillingPaid::class])` and `Event::assertDispatchedTimes(..., 1)`.
+Use the package fakes (bni ≥ 2.4.0, bri ≥ 3.4.0, bca ≥ 2.3.0), never the real bank host or hand-rolled
+signatures/encryption. The `fake()` calls throw `LogicException` outside the `testing` environment. Call
+`Http::preventStrayRequests()` (e.g. in `TestCase::setUp()`).
+
+- Outbound: `BniFake::fake()` / `BriFake::fake()` / `BcaFake::fake()` stub only the bank host, verify the
+  package's signatures like the bank, and expose assertions (`assertVaCreated`, `assertQrGenerated`,
+  `assertPaymentSent`, ...) and `failNext(...)` for errors/timeouts. Details in each bank file.
+- Inbound: `BniCallback::vaPaid($billing)` / `qrisPaid($billing)`, `BriCallback::brivaPaid($log)` /
+  `qrisPaid($log)` build the bank's signed request; `->send($this)` posts it. Send the same builder twice for a
+  redelivery; tamper the `toRequest()` body/headers for the bad-signature case. Assert the paid event fired once
+  (`Event::fake([BniBillingPaid::class])`, `Event::assertDispatchedTimes(..., 1)`) or, end to end, that your
+  queued listener ran once (sync queue in tests).
 - Listener: call it twice for the same event (`(new RecordBniPayment)->handle(new BniBillingPaid($billing))`)
   and assert one `JournalEntry` (same `idempotency_key`), invoice paid. Also test unknown invoice.
+- laravel-starter has the full pattern in `tests/Feature/Examples/PaymentPaidListenerTest.php`.
 
 ## Pitfalls
 

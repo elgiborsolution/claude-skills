@@ -56,12 +56,26 @@ If BCA calls your app (bill presentment / payment flag), your controller must:
 
 ## Testing
 
+≥ 2.3.0: `ESolution\BCAPayment\Testing\BcaFake` stubs the configured BCA base URL with `Http::fake`, fills
+missing `bca.*` credentials with generated test secrets (RSA key, client secret, ids) and verifies the token RSA
+and transaction HMAC signatures like BCA (401 otherwise). Throws outside the `testing` environment.
+
 ```php
-Http::fake([
-    'https://api.klikbca.com/openapi/v1.0/access-token/b2b' => Http::response(['accessToken' => 'T', 'expiresIn' => 900]),
-    'https://api.klikbca.com/openapi/v1.0/transfer-va/payment' => Http::response(['responseCode' => '2002500', 'responseMessage' => 'Success']),
-]);
+use ESolution\BCAPayment\Facades\Bca;
+use ESolution\BCAPayment\Testing\BcaFake;
+use Illuminate\Http\Client\ConnectionException;
+
+$bca = BcaFake::fake();                       // once per test, before any catch-all Http::fake of your own
+$this->postJson('/checkout/42/pay')->assertOk();   // your code calls Bca::payment([...])
+$bca->assertPaymentSent(fn (array $body) => $body['paidAmount']['value'] === '10000.00');
+$bca->assertPaymentSentTimes(1);
+
+$bca->failNext('payment', 504);               // or new ConnectionException('timeout')
+// Bca::payment() now throws BcaRequestException with outcomeUnknown = true: check paymentStatus(), never retry
 ```
 
-Use the `array` cache store and `Cache::flush()` between tests. Full config fixture with a test RSA key:
-package `tests/TestCase.php`. Staging host `https://devapi.klikbca.com` when `debug` is on.
+Other helpers: `assertInquirySent()`, `assertStatusChecked()`, `assertNothingSent()`;
+`BcaFake::fake(['payment' => ['virtualAccountData' => ['paymentFlagStatus' => '01']]])` overrides a response.
+Only the configured base URL is stubbed (not `withBaseUrl()` hosts): add `Http::preventStrayRequests()`.
+Use the `array` cache store. Your own inbound endpoint (above) has no package builder: its tests sign requests
+with your app's verifier code (bad signature, stale timestamp, replay, amount mismatch).

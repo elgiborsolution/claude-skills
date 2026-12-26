@@ -164,6 +164,15 @@ Cover: 401 unauthenticated, 403 without ability, other tenant's record not visib
 validation (amount ≤ 0, non-numeric), state guard (edit after post rejected), idempotent retries.
 Run the whole suite (`php artisan test` / `composer test`) before opening the PR.
 
+If the module calls a provider, test it through the package fake, never the real host: call
+`Http::preventStrayRequests()` (in `TestCase::setUp()`), then `BniFake` / `BriFake` / `BcaFake::fake()` (payments,
+see `esol-add-payment`), `WhatsAppFake::fake()` + `WhatsAppWebhook::delivered($message)`, `SendGridFake::fake()` +
+`SendGridWebhook::bounce($recipient)`, `GoSendFake::fake()` + `GoSendWebhook::delivered($delivery)`,
+`LokiFake::fake()->assertLogged('error', fn ($message, $context) => ...)`. They live in each package's
+`<Namespace>\Testing` namespace; every `fake()` throws outside the `testing` environment. Build inbound webhooks with the
+builders (`->send($this)`), not hand-computed signatures. laravel-starter `tests/Feature/Examples/` has one test per
+integration.
+
 ## Pitfalls
 
 - Hard-coding ability strings in routes instead of reading the config map.
