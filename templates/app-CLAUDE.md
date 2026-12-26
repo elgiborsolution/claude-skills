@@ -34,6 +34,8 @@ events that exist there or in `vendor/<package>/src`.
   routes guarded with `can:`; run `php artisan authentication:sync-permissions` after adding names.
 - Tenant from the authenticated user / package resolver, never from the `X-Tenant` header or request body.
 - Webhooks: verify signature first, unique external reference, repeat = no-op; listeners idempotent.
+- WhatsApp: schedule `whatsapp:broadcast-run` every minute (also re-dispatches broadcast messages stuck in
+  `queued` after `whatsapp.broadcast.stuck_after_minutes`, default 30).
 - Payments: the app writes its own journal in a queued listener on the paid event (no bridge package):
   `journalByMapping()` with a stable `idempotency_key` from the bank transaction id, outside any outer
   `DB::transaction`. BRI QRIS: `QrisPaymentPaid`; BNI: `BniBillingPaid`.
@@ -56,5 +58,9 @@ php artisan test            # or: composer test
 
 1. Run the full test suite; it must pass. New behaviour has feature tests (403 without ability, other
    tenant, validation, idempotent retry, exact decimals).
+   Tests never reach a real provider: `Http::preventStrayRequests()` in `TestCase::setUp()`, and the package fakes
+   and builders instead of hand-rolled stubs or signatures (`BniFake`/`BniCallback`, `BriFake`/`BriCallback`,
+   `BcaFake`, `WhatsAppFake`/`WhatsAppWebhook`, `GoSendFake`/`GoSendWebhook`, `SendGridFake`/`SendGridWebhook`,
+   `LokiFake`; each package's README "Testing"). Fakes throw outside the `testing` environment.
 2. Self-review with `/esol:esol-review`.
 3. No edited released migrations, no float money, no unguarded routes.

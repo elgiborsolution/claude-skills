@@ -49,6 +49,8 @@ Read the touched files fully, not just hunks. For any package API the diff calls
   assumed. BRI QRIS uses `QrisPaymentPaid` (and checks `billVerified`), not `QrisPaymentNotified`; BNI uses
   `BniBillingPaid`. Fulfilment listeners on paid events are queued (`ShouldQueue`): paid events fire once.
 - Outbound HTTP has timeouts; non-idempotent calls (BCA `payment()`, bookings) never retried.
+- Apps with laravel-whatsapp-meta schedule `whatsapp:broadcast-run` every minute (≥ 2.4.0 it also re-dispatches
+  stuck `queued` broadcast messages after `broadcast.stuck_after_minutes`).
 - Secrets/tokens never logged or returned.
 
 **Ledger integrity**
@@ -79,6 +81,15 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - Each behaviour change has a test; security fixes have a test that fails on the old code.
 - Risky paths covered: 403 without ability, other tenant, bad signature, replay, amount mismatch, decimals.
 - No `->skip()`, `markTestSkipped`, `.only`, commented-out asserts, or tests that assert nothing.
+- App tests should call `Http::preventStrayRequests()` (once in `TestCase::setUp()` is enough).
+- Flag app tests that hit real provider hosts (bank, Graph API, SendGrid, GoSend, Loki URLs without a fake) or
+  hand-roll signatures/encryption (`openssl_sign`, `hash_hmac`, `BniEnc::encrypt`, `SnapSignature`, custom
+  `MailManager` doubles, `Http::fake` of a provider host) where a package fake/builder exists: `BniFake`/`BniCallback`
+  (bni ≥ 2.4.0), `BriFake`/`BriCallback` (bri ≥ 3.4.0), `BcaFake` (bca ≥ 2.3.0), `WhatsAppFake`/`WhatsAppWebhook`
+  (whatsapp ≥ 2.4.0), `GoSendFake`/`GoSendWebhook` (gosend ≥ 2.2.0), `SendGridFake`/`SendGridWebhook`
+  (email ≥ 2.4.0), `LokiFake` (loki ≥ 2.3.0). Severity `minor`; `major` if the test can reach a real host.
+- Fakes are test-only (they throw outside `APP_ENV=testing`): a `*Fake::fake()` or `*Callback`/`*Webhook` builder
+  in `app/`, `routes/`, seeders or commands is a finding.
 
 ## 3. Output format
 
