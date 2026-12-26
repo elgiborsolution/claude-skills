@@ -88,7 +88,7 @@ After you edit a skill, run `/reload-plugins` in a session or start a new one.
 
 Rules for skill content:
 - Every class, method, config key, artisan command, permission and event must exist in the package
-  source (`~/work/esol/<repo>`, default branch). Check before you add it.
+  source (`https://github.com/elgiborsolution/<repo>`, default branch). Check before you add it.
 - Keep each `SKILL.md` under about 250 lines. Move detail to a reference file next to it.
 - Put unreleased package changes in [PENDING.md](PENDING.md), not in skills, until they are tagged.
 - Bump `version` in `plugins/esol/.claude-plugin/plugin.json` when you publish changes. Installed users stay
