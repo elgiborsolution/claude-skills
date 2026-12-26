@@ -88,8 +88,9 @@ Install commands: `authentication:install`, `2fa:install`, `accounting:install`,
 `approval:install`, `datasources:install`, `advanced-reports:install`, `database-encryption:install`,
 `bni:install`, `bri:install`, `bca:install`, `whatsapp:install`, `chatwoot:install`, `botpress:install`,
 `gosend:install`, `laravel-email:install`, `loki:install`. Each publishes the package config (plus publish-only
-migrations / views), keeps existing files unless `--force`, never migrates or edits `.env`, and runs even while
-the app has stale config (it only warns), so it is also the way to republish after an upgrade.
+migrations / views), keeps existing files unless `--force`, never migrates or edits `.env`, and only warns about
+stale config of its own package (stale config of another package still throws), so it is also the way to
+republish after an upgrade.
 
 Publish-only migrations (`migrate` alone does nothing): laravel-payment-bni, laravel-payment-bri, laravel-chatwoot
 (only for `config_source=database`; `chatwoot:install --database-config`), laravel-botpress. Re-run the install

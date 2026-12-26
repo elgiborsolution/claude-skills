@@ -57,7 +57,7 @@ Put secrets only in `.env` (names in each bank file). Never log them, never put 
 
 ## 4. Callback routes (already registered by the package)
 
-Route config is `<bank>.routes` = `enabled`, `prefix` (default `''`), `webhook_middleware` (default `['api']`);
+Route config (BNI, BRI; BCA has no routes) is `<bank>.routes` = `enabled`, `prefix` (default `''`), `webhook_middleware` (default `['api']`);
 BRI adds `routes.endpoints.<name>.{enabled,uri}`. An override of `routes` must keep `prefix`, or the app throws
 `LegacyConfigException`. The envelope (`ELGIBOR_RESPONSE_ENVELOPE`) never changes callback replies (bank formats).
 

@@ -102,7 +102,7 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - Phase B invariants for package changes: dual-shape responses (`ApiResponse::enabled() ? ApiResponse::x() : legacy`,
   off mode byte-identical, both modes tested); routes via `PackageRoutes::api()` / `webhooks()` from
   `<key>.routes`; tenancy via `TenantResolver` only; removed keys in `assertAbsent()` with old defaults; the
-  package's `<pkg>:install` declared with `LegacyConfig::installCommand()`; class events only; bank paid events
+  package's `<pkg>:install` declared with `LegacyConfig::installCommand()` when it has removed keys; class events only; bank paid events
   implement `PaymentReceived`; PHP ^8.3, illuminate ^12|^13; UPGRADE.md for every breaking change.
 - `composer validate --strict` and `composer audit` still pass.
 
