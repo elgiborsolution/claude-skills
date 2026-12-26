@@ -1,0 +1,21 @@
+{
+  "name": "esol",
+  "displayName": "Elgibor Solution Laravel",
+  "version": "0.2.0",
+  "description": "Skills for building and maintaining Laravel apps on the elgiborsolution packages (auth, accounting, inventory, approval-flow, payments BNI/BRI/BCA, messaging, builders)",
+  "author": {
+    "name": "elgiborsolution",
+    "url": "https://github.com/elgiborsolution"
+  },
+  "repository": "https://github.com/elgiborsolution/claude-skills",
+  "keywords": [
+    "laravel",
+    "elgiborsolution",
+    "accounting",
+    "inventory",
+    "payments",
+    "approval"
+  ],
+  "homepage": "https://github.com/elgiborsolution/claude-skills",
+  "license": "Apache-2.0"
+}

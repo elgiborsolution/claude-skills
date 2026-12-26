@@ -1,0 +1,24 @@
+{
+  "name": "elgiborsolution",
+  "description": "Claude Code skills for Laravel apps built on the elgiborsolution package ecosystem",
+  "owner": {
+    "name": "elgiborsolution",
+    "url": "https://github.com/elgiborsolution"
+  },
+  "plugins": [
+    {
+      "name": "esol",
+      "source": "./plugins/esol",
+      "description": "Orient, build modules, wire bank payments, run inventory flows, review and release on elgiborsolution Laravel packages",
+      "category": "development",
+      "tags": [
+        "laravel",
+        "php",
+        "elgiborsolution",
+        "accounting",
+        "inventory",
+        "payments"
+      ]
+    }
+  ]
+}
