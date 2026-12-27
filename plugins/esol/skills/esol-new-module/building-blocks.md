@@ -15,6 +15,10 @@ $order = DB::transaction(function () use ($data) {
     $data['number'] = Sequence::next('SO/{YEAR}/{MONTH}/{SEQ:4}', date: Carbon::parse($data['date'])); // SO/2026/12/0001
     return SalesOrder::create($data);
 }, 3);   // retries: the counter row is locked until commit
+
+// After commit, outside the transaction: render/store the PDF and notify (slow work must not hold the counter lock).
+Documents::make('invoice', [...])->store($order, 'invoices');
+$order->customer->notify(new OrderConfirmed($order));   // inside a transaction instead: ->afterCommit()
 ```
 
 - Gapless: `next()` must run inside a transaction on the connection it uses, otherwise it throws
@@ -29,7 +33,12 @@ $order = DB::transaction(function () use ($data) {
   - `Sequence::peek($format)`: UI preview; it takes no number.
   - `Sequence::nextWithGaps($format)`: when gaps are acceptable (tickets).
   - `Sequence::seed($format, $lastValue, ...)`: continue numbers issued before. Call it outside any transaction.
-- Column: `$table->string('number', 64)` with `unique(['tenant_id', 'number'])`.
+- Keep the transaction short: number + save only. Render, store and notify after commit.
+- Column `$table->string('number', 64)`:
+  - multi-tenant: `tenant_id` NOT NULL plus `unique(['tenant_id', 'number'])`. Each tenant has its own series, so
+    numbers repeat across tenants. A nullable `tenant_id` gives no uniqueness, because NULLs are distinct in a unique
+    index.
+  - single-tenant: `unique('number')`.
 - Run `php artisan migrate`: it creates `elgibor_sequences`.
 - Inventory documents: set `inventory.numbering.enabled` to `true` (laravel-inventory ^4.5) instead of numbering them
   yourself. laravel-accounting keeps its own journal numbers.
@@ -49,6 +58,7 @@ use ElgiborSolution\Attachments\AttachmentManager;
 
 class SalesOrder extends Model { use HasAttachments; }
 
+Gate::authorize('update', $order);                                      // authorize the record first
 $attachment = $order->attach($request->file('file'), 'contracts');      // validated by content, private disk
 $order->attachments('contracts')->get();                                // one indexed query; with('attachments') works
 $url = app(AttachmentManager::class)->temporaryUrl($attachment);        // signed, expires (attachments.url_ttl)
@@ -59,8 +69,10 @@ $url = app(AttachmentManager::class)->temporaryUrl($attachment);        // signe
 - Per-collection rules live in `attachments.collections.<name>`: `mimes`, `max_size`, `max_files`, `max_pixels`.
   Rejections throw `Exceptions\AttachmentRejected` (422).
 - Downloads are denied until the app defines the Gate `attachments.view`
-  (`fn (User $user, Attachment $a): bool`). Define it in `AppServiceProvider`: same tenant (`TenantResolver::allows()`)
-  AND (uploader or `$user->can('view', $a->attachable)`). A `Gate::before` alone does not open downloads.
+  (`fn (User $user, Attachment $a): bool`). Define it in `AppServiceProvider`: same tenant (`TenantResolver::allows()`;
+  a no-tenant file only for users without a tenant) AND `$a->attachable !== null && $user->can('view', $a->attachable)`.
+  Do not add an uploader shortcut: users who lose access to the record would keep getting its files. Add a `view`
+  policy per attachable model; without one, nobody can download. A `Gate::before` alone does not open downloads.
 - Upload API (`POST api/attachments`, `Attachments.Files.Create`): add the model to `attachments.attachables`
   (`'order' => SalesOrder::class`) and define the Gate `attachments.create` (`fn ($user, Model $target, string $collection)`).
 - Direct-to-S3 upload:
@@ -162,7 +174,8 @@ Notification::route('whatsapp', '0812-3456-7890')->route('esolution-email', 'ana
   rows, delivery webhooks and email suppressions keep working.
 - WhatsApp numbers are normalized to E.164 (a leading `0` becomes `+62`). Use `WhatsAppMessage::text()` only
   inside the 24-hour customer window. Otherwise use an approved template.
-- Failures dispatch `NotificationFailed` with `data['code']`: `WHATSAPP_*`, or `EMAIL_*` with `transient`.
+- Failures dispatch `NotificationFailed` with `data['code']` and `transient`. WhatsApp codes are `WHATSAPP_*` or
+  Meta's own error code (the message row's `error_code`, e.g. `131026`). Email codes are `EMAIL_*`.
   Transient failures are rethrown so the queue retries.
 - The WhatsApp package keeps no opt-out list: honour the app's own opt-outs in `via()`.
 - Never call `WhatsApp::sendText()` / `sendTemplate()`, the SendGrid SDK, or `Mail::raw()` from module code to
@@ -179,6 +192,18 @@ Notification::route('whatsapp', '0812-3456-7890')->route('esolution-email', 'ana
 | WhatsApp channel | `ESolution\WhatsApp\Testing\WhatsAppFake::fake()` → `assertNotificationSent(OrderConfirmed::class, '0812...')`, `assertNotificationFailed(Class, 'WHATSAPP_INVALID_NUMBER')` (needs a `WhatsappAccount` of the tenant, sync queue) |
 | Email channel | `ESolution\LaravelEmail\Testing\SendGridFake::fake()` → `assertNotificationSent(OrderConfirmed::class, 'ana@example.com')`, `notificationSends(...)` |
 
-Download tests: owner 200, same-tenant user without access 403 (Gate), other tenant 404, tampered signature 403.
+**RefreshDatabase hides a missing transaction.** It wraps every test in a transaction, so `Sequence::next()` with no
+`DB::transaction` around it passes in tests and throws `SequenceOutsideTransactionException` in production. Read each
+call site. Add one test that runs without the wrapping transaction: extend the framework `TestCase` (not the
+app's RefreshDatabase one), run `migrate:fresh` in `setUp()` (or use `DatabaseMigrations` if every package `down()`
+works on your DB), and assert that the exception is thrown outside `DB::transaction`. Example:
+laravel-starter `tests/Feature/SequenceOutsideTransactionTest.php`.
+
+Download tests:
+- a user who may view the record: 200;
+- the uploader without `view` access: 403;
+- a same-tenant user without access: 403;
+- another tenant: 404;
+- a tampered signature: 403.
 laravel-starter `tests/Feature/Examples/InvoiceIssueTest.php` runs the whole chain: number → PDF → attachment →
 notification.

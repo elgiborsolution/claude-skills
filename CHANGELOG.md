@@ -30,6 +30,17 @@ source.
 - esol-inventory-flow: opt-in `inventory.numbering` (4.5) and the `documentNo` DTO argument.
 - templates/app-CLAUDE.md: rules and module rows for the building blocks, and `authentication:sync-menu`.
 
+### Changed (review)
+- The `attachments.view` Gate is a tenant check plus `can('view', $attachable)` only, with no uploader fallback.
+  esol-review flags uploader-only Gates and uploader fallbacks.
+- Numbering columns: multi-tenant → `tenant_id` NOT NULL + `unique(tenant_id, number)` (nullable tenant ids give no
+  uniqueness); single-tenant → `unique(number)`. Keep the numbering transaction to number + save; render, store and
+  notify after commit (`->afterCommit()`).
+- Testing note: `RefreshDatabase` hides a missing `DB::transaction` around `Sequence::next()`. Add one test without
+  the wrapping transaction that asserts `SequenceOutsideTransactionException`.
+- WhatsApp notification failure codes can also be Meta's own `error_code`. "Authorize the record first" before
+  `attach()`.
+
 ## [0.5.0] - 2026-12-26
 
 Skills follow the coordinated package majors released 2026-12-26 (laravel-support 1.1.0, authentication v3.0.0,

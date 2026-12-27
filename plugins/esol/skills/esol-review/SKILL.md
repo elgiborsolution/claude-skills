@@ -69,13 +69,19 @@ Read the touched files fully, not just hunks. For any package API the diff calls
   + increment, a hand-made counter table, `Cache::increment`, or `lockForUpdate` on a "last number" row: finding (major,
   duplicates under concurrency). Fix: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: ...)` inside the
   saving `DB::transaction` (laravel-support ^1.2). `Sequence::next()` outside a transaction, or in a job without
-  `tenant:` / `runAs()` in a multi-tenant app (shared `''` series): finding. Inventory documents: `inventory.numbering.enabled`.
+  `tenant:` / `runAs()` in a multi-tenant app (shared `''` series): finding. Tests pass either way under
+  `RefreshDatabase`, so check the call site. Slow work (PDF render, HTTP, notifications) inside the numbering
+  transaction holds the counter lock: minor, move it after commit. A `unique(['tenant_id', 'number'])` with a nullable
+  `tenant_id` (NULLs are distinct) or a global `unique('number')` in a multi-tenant app: finding. Inventory documents:
+  `inventory.numbering.enabled`.
 - Uploads stored on the `public` disk (`->store(..., 'public')`, `Storage::disk('public')`, `storePublicly`,
   `Storage::url()` links), a disk with `'visibility' => 'public'`, a client filename in a storage path, or a download
   controller that streams `Storage::get()` / `response()->download()` without tenant + authorization checks: finding
   (blocker when it is tenant data). Fix: `HasAttachments` + `attach()`, downloads via `AttachmentManager::temporaryUrl()`.
-  With laravel-attachments: the Gate `attachments.view` must exist and check tenant + access (a Gate returning `true`
-  for everyone = major); `attachments.attachables` entries need an `attachments.create` Gate that checks the record.
+  With laravel-attachments: the Gate `attachments.view` must exist and check tenant + `can('view', $a->attachable)`.
+  A Gate returning `true` for everyone, an uploader-only Gate, or an `uploaded_by === $user` fallback (users who lost
+  access to the record keep its files) = major. `attachments.attachables` entries need an `attachments.create` Gate
+  that checks the record.
 - Invoice / receipt / quotation / delivery note / PO PDFs from hand-built Blade + `Dompdf` / `Pdf::loadView`, or a
   hand-written terbilang / IDR formatter: finding (minor; major if dompdf runs with remote or PHP enabled, or renders
   tenant-supplied Blade). Fix: `ElgiborSolution\Documents\Facades\Documents::make($type, $data)`.

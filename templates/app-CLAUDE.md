@@ -48,9 +48,11 @@ events that exist there or in `vendor/<package>/src`. Upgrading a package across
 - Config: override package config with small files (keep `routes.prefix` if you override `routes`). A removed or
   renamed key / env var throws `LegacyConfigException`: fix it as the message says, never silence it.
 - Document numbers: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: $date)` inside the saving
-  `DB::transaction` (gapless, per tenant). Never `max()+1`.
+  `DB::transaction` (gapless, per tenant), number + save only; render/notify after commit. Multi-tenant:
+  `tenant_id` NOT NULL + `unique(['tenant_id', 'number'])`; single-tenant `unique('number')`. Never `max()+1`.
+  `RefreshDatabase` hides a missing transaction (tests pass, production throws).
 - Files: laravel-attachments (`HasAttachments`, private disk, signed downloads, app Gate `attachments.view` checking
-  tenant + access). Never the `public` disk or `Storage::url()`.
+  tenant + `can('view', $attachable)`, no uploader shortcut). Never the `public` disk or `Storage::url()`.
 - Invoice / receipt print: `Documents::make($type, $data)` (laravel-documents). Menu: `menu` config + `php artisan
   authentication:sync-menu`; a hidden item is not authorization.
 - WhatsApp / email to people: queued Laravel Notifications on channels `whatsapp` (`->tenant($key)`) and

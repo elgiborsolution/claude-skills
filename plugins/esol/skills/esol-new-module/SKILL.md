@@ -65,9 +65,9 @@ return new class extends Migration {
         }
         Schema::create('sales_orders', function (Blueprint $table) {
             $table->id();
-            $table->string('tenant_id')->nullable()->index();   // if multi-tenant
+            $table->string('tenant_id', 64);                    // multi-tenant: NOT NULL (NULLs defeat the unique below)
             $table->string('number', 64);                       // from Sequence::next(), see step 5b
-            $table->unique(['tenant_id', 'number']);
+            $table->unique(['tenant_id', 'number']);            // single-tenant: drop tenant_id, ->unique() on number
             $table->decimal('total_amount', 18, 2);
             $table->string('status')->default('draft');
             $table->string('status_txt')->nullable();           // approval-flow default_status_field (approval_status if inventory approval is used)
@@ -130,9 +130,12 @@ Details and examples: [building-blocks.md](building-blocks.md).
 - **Document number:** `ElgiborSolution\Support\Numbering\Sequence::next('SO/{YEAR}/{MONTH}/{SEQ:4}', date: $date)`
   inside the `DB::transaction` that saves the row (gapless and per tenant; outside a transaction it throws
   `SequenceOutsideTransactionException`). Never `max()+1` or `count()+1`. Inventory documents: `inventory.numbering.enabled`.
+  Keep the transaction to number + save (`DB::transaction($fn, 3)`); render/store PDFs and notify after commit.
+  `RefreshDatabase` hides a missing transaction: see the test note in building-blocks.md.
 - **Uploads:** `HasAttachments` on the model, `$model->attach($file, 'collection')` or `POST api/attachments`
   (`attachments.attachables` + Gate `attachments.create`). Downloads only through
-  `AttachmentManager::temporaryUrl()`, with the app Gate `attachments.view` (same tenant AND allowed on the record).
+  `AttachmentManager::temporaryUrl()`, with the app Gate `attachments.view` (same tenant AND `can('view', $attachable)`;
+  no uploader shortcut).
   Direct S3: `presign` (presigned POST form) then `complete`. Never the `public` disk or `Storage::url()`.
 - **Print:** `ElgiborSolution\Documents\Facades\Documents::make('invoice'|'receipt'|..., $data)` → `download()` /
   `store($model, 'invoices')` / `escpos()`. Totals are verified and the package never computes tax.
