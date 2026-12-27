@@ -3,6 +3,33 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.6.0] - 2026-12-27
+
+Skills use the building blocks released 2026-12-27: laravel-support 1.2.0, laravel-authentication v3.1.0,
+laravel-attachments 1.0.0, laravel-documents 1.0.0, laravel-whatsapp-meta 3.1.0, laravel-email 3.1.0 and
+laravel-inventory 4.5.0. Every class, method, config key and command named below was checked against the tagged
+source.
+
+### Added
+- esol-new-module: `building-blocks.md` covers document numbers with `Sequence::next()` inside the saving
+  transaction, file uploads with laravel-attachments (`HasAttachments`, private disk, Gates `attachments.view` /
+  `attachments.create`, the presigned S3 POST flow), invoice and receipt print with `Documents::make()`, menu items
+  in the module config plus `authentication:sync-menu`, and queued Notifications on the `whatsapp` /
+  `esolution-email` channels. It also lists the fakes for each (`AttachmentsFake`, `DocumentsFake`,
+  `Sequence::fake()`, `MenuFake`, `assertNotificationSent()`). SKILL.md gains step 5b, a `menu` key in the config
+  example, a `(tenant_id, number)` unique index, and new pitfalls.
+- esol-review: a "Hand-rolling what a package does" section. It flags `max()+1` / counter-table numbering,
+  public-disk uploads and unauthorized download controllers, a missing or permissive `attachments.view` Gate,
+  hand-built dompdf invoices, WhatsApp/SendGrid calls used as notifications, queued multi-tenant WhatsApp
+  notifications without `->tenant()`, and menu items treated as authorization. The new fakes are added to the test
+  checks.
+- esol-start: need → package rows for numbering, attachments, documents, menus and notification channels;
+  `attachments:install`, `documents:install` and `authentication:sync-menu`; rule 11 (never hand-roll a building
+  block); packages.md entries for laravel-attachments and laravel-documents, plus the new APIs in support, auth,
+  inventory, whatsapp and email.
+- esol-inventory-flow: opt-in `inventory.numbering` (4.5) and the `documentNo` DTO argument.
+- templates/app-CLAUDE.md: rules and module rows for the building blocks, and `authentication:sync-menu`.
+
 ## [0.5.0] - 2026-12-26
 
 Skills follow the coordinated package majors released 2026-12-26 (laravel-support 1.1.0, authentication v3.0.0,

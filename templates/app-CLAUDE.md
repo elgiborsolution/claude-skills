@@ -3,7 +3,8 @@
 <One line: what the app does, who uses it.>
 
 Laravel app built on the elgiborsolution packages (majors of 2026-12-26: PHP ^8.3, Laravel 12/13,
-`elgibor-solution/laravel-support` ^1.1). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
+`elgibor-solution/laravel-support` ^1.1; building blocks of 2026-12-27: support ^1.2, authentication ^3.1,
+attachments ^1.0, documents ^1.0, whatsapp-meta / email ^3.1, inventory ^4.5). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
 session). Package catalog and version matrix: https://github.com/elgiborsolution/.github (`CATALOG.md`,
 `COMPATIBILITY.md`).
 
@@ -13,8 +14,10 @@ Keep only the rows this app uses; add the app's own modules.
 
 | App module | Package (composer name) | Docs (installed version) |
 |---|---|---|
-| Shared contracts (envelope, tenancy, payments) | `elgibor-solution/laravel-support` | `vendor/elgibor-solution/laravel-support/README.md` |
-| Auth, roles, permissions | `elgibor-solution/laravel-authentication` | `vendor/elgibor-solution/laravel-authentication/AGENTS.md` |
+| Shared contracts (envelope, tenancy, payments, `Sequence` numbers) | `elgibor-solution/laravel-support` | `vendor/elgibor-solution/laravel-support/README.md` |
+| Auth, roles, permissions, menu | `elgibor-solution/laravel-authentication` | `vendor/elgibor-solution/laravel-authentication/AGENTS.md` |
+| File uploads / attachments | `elgibor-solution/laravel-attachments` | `vendor/elgibor-solution/laravel-attachments/README.md` |
+| Invoice / receipt print | `elgibor-solution/laravel-documents` | `vendor/elgibor-solution/laravel-documents/README.md` |
 | Accounting / GL | `elgibor-solution/laravel-accounting` | `vendor/elgibor-solution/laravel-accounting/AGENTS.md` |
 | Inventory | `elgibor-solution/laravel-inventory` | `vendor/elgibor-solution/laravel-inventory/AGENTS.md` |
 | Approvals | `e-solution/laravel-approval-flow` | `vendor/e-solution/laravel-approval-flow/AGENTS.md` |
@@ -44,6 +47,14 @@ events that exist there or in `vendor/<package>/src`. Upgrading a package across
   `{status, message, data, errors}` (+ `meta`); app routes use `ApiResponse` the same way. Clients and tests follow it.
 - Config: override package config with small files (keep `routes.prefix` if you override `routes`). A removed or
   renamed key / env var throws `LegacyConfigException`: fix it as the message says, never silence it.
+- Document numbers: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: $date)` inside the saving
+  `DB::transaction` (gapless, per tenant). Never `max()+1`.
+- Files: laravel-attachments (`HasAttachments`, private disk, signed downloads, app Gate `attachments.view` checking
+  tenant + access). Never the `public` disk or `Storage::url()`.
+- Invoice / receipt print: `Documents::make($type, $data)` (laravel-documents). Menu: `menu` config + `php artisan
+  authentication:sync-menu`; a hidden item is not authorization.
+- WhatsApp / email to people: queued Laravel Notifications on channels `whatsapp` (`->tenant($key)`) and
+  `esolution-email`, not direct facade / SDK calls.
 - Webhooks: verify signature first, unique external reference, repeat = no-op; listeners idempotent.
 - WhatsApp: schedule `whatsapp:broadcast-run` every minute (also re-dispatches broadcast messages stuck in
   `queued` after `whatsapp.broadcast.stuck_after_minutes`, default 30).
@@ -63,6 +74,7 @@ events that exist there or in `vendor/<package>/src`. Upgrading a package across
 composer install
 php artisan migrate
 php artisan authentication:sync-permissions
+php artisan authentication:sync-menu
 php artisan test            # or: composer test
 ```
 
@@ -73,6 +85,7 @@ php artisan test            # or: composer test
    Tests never reach a real provider: `Http::preventStrayRequests()` in `TestCase::setUp()`, and the package fakes
    and builders instead of hand-rolled stubs or signatures (`BniFake`/`BniCallback`, `BriFake`/`BriCallback`,
    `BcaFake`, `WhatsAppFake`/`WhatsAppWebhook`, `GoSendFake`/`GoSendWebhook`, `SendGridFake`/`SendGridWebhook`,
-   `LokiFake`; each package's README "Testing"). Fakes throw outside the `testing` environment.
+   `LokiFake`, `AttachmentsFake`, `DocumentsFake`, `Sequence::fake()`, `MenuFake`; notification channels via
+   `WhatsAppFake` / `SendGridFake` `assertNotificationSent()`; each package's README "Testing"). Fakes throw outside the `testing` environment.
 2. Self-review with `/esol:esol-review`.
 3. No edited released migrations, no float money, no unguarded routes.

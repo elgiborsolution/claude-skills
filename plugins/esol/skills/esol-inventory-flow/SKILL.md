@@ -14,7 +14,7 @@ its own abilities (e.g. `Inventory.Receipts.Create`, `Inventory.Receipts.Post`, 
 
 ## 1. Setup
 
-Versions: laravel-inventory ^4.4 (PHP ^8.3). The bridges are tested with laravel-accounting ^4 and
+Versions: laravel-inventory ^4.5 (PHP ^8.3). The bridges are tested with laravel-accounting ^4 and
 e-solution/laravel-approval-flow ^2 (optional packages, no composer constraint between them: keep those majors).
 
 ```bash
@@ -25,6 +25,12 @@ php artisan inventory:validate-config
 php artisan inventory:accounting:validate # when inventory.accounting.enabled = true
 php artisan inventory:approval:validate   # when e-solution/laravel-approval-flow is installed
 ```
+
+Document numbers (4.5, opt-in): set `inventory.numbering.enabled` to `true` (per-type formats such as
+`'purchase_receipt' => 'GR/{YEAR}/{MONTH}/{SEQ:4}'`, run `migrate` for `elgibor_sequences`). `post()`, `transfer()`
+and `reverse()` without a `documentNo` then get a gapless number from laravel-support's `Sequence` inside the posting
+transaction, one series per organization. Don't number inventory documents yourself (`max()+1`); a `documentNo`
+you pass is kept unchanged. Retry with the same `DocumentData`, not with the generated number.
 
 ## 2. Create (your app's draft)
 

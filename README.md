@@ -2,19 +2,21 @@
 
 A Claude Code plugin marketplace for Laravel apps built on the elgiborsolution packages
 (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-payment-bni/bri/bca,
-laravel-form-builder, laravel-report-builder, laravel-whatsapp-meta, laravel-email, and the others).
-It helps developers and AI agents work faster and ship fewer bugs. Version 0.5.0 targets the package majors
-released 2026-12-26 (PHP ^8.3, Laravel 12/13, `elgibor-solution/laravel-support` ^1.1); see [CHANGELOG.md](CHANGELOG.md).
+laravel-form-builder, laravel-report-builder, laravel-whatsapp-meta, laravel-email, laravel-attachments,
+laravel-documents, and the others). It helps developers and AI agents work faster and ship fewer bugs. Version 0.6.0
+targets the package majors released 2026-12-26 (PHP ^8.3, Laravel 12/13) plus the building blocks of 2026-12-27:
+laravel-support 1.2 `Sequence`, authentication 3.1 menus, laravel-attachments 1.0, laravel-documents 1.0, and the
+whatsapp-meta / email 3.1 notification channels. See [CHANGELOG.md](CHANGELOG.md).
 
 Marketplace `elgiborsolution`, one plugin `esol`:
 
 | Skill | Use it to |
 |---|---|
 | `/esol:esol-start` | Find your way around an app: which package covers what, read the package's `AGENTS.md` first, sync permissions, core rules |
-| `/esol:esol-new-module` | Add a CRUD/business module: permissions in config + sync, `can:` routes, approval-flow, builders, feature tests |
+| `/esol:esol-new-module` | Add a CRUD/business module: permissions + menu in config + sync, `can:` routes, `Sequence` numbers, attachments, document print, notifications, approval-flow, builders, feature tests |
 | `/esol:esol-add-payment` | Wire BNI/BRI/BCA VA or QRIS: `<bank>:install`, env, callbacks, one `PaymentReceived` listener, the app's own journal keyed on `idempotencyKey()`, tests |
 | `/esol:esol-inventory-flow` | Inventory documents: create → approve → post, accounting bridge, reversal, `inventory:accounting:sync` |
-| `/esol:esol-review` | Review a diff and list findings with `file:line` (money, permissions, tenancy, SQL, webhooks, migrations, tests) |
+| `/esol:esol-review` | Review a diff and list findings with `file:line` (money, permissions, tenancy, SQL, webhooks, migrations, tests, hand-rolled numbering / public uploads / PDF / WhatsApp-email glue) |
 | `/esol:esol-release` | Package maintainers: CHANGELOG, semver, tag prefix, CI, GitHub release, Packagist, inventory distribution (runs only when you call it) |
 
 Claude also loads these skills by itself when a task matches, except `esol-release`, which only runs when called.

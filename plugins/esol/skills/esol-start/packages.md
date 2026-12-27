@@ -1,4 +1,4 @@
-# Package map (coordinated majors released 2026-12-26)
+# Package map (coordinated majors released 2026-12-26, building blocks 2026-12-27)
 
 Source of truth is always `vendor/<composer-name>/AGENTS.md` (and `docs/openapi.json` for routes, where shipped)
 of the installed version. This file is a
@@ -13,9 +13,16 @@ Every package below requires PHP ^8.3, Laravel 12 or 13 and `elgibor-solution/la
 only when `ELGIBOR_RESPONSE_ENVELOPE=true`, and resolve tenants through `TenantResolver` (rules in SKILL.md).
 Removed keys / env vars listed below throw `LegacyConfigException`.
 
-## laravel-support — `elgibor-solution/laravel-support` ^1.1
-- Namespace `ElgiborSolution\Support`. Config `config/elgibor.php` (`responses.envelope`, `tenancy.*`). No routes,
-  permissions or events. Pulled in by every package; docs in its README (no AGENTS.md).
+## laravel-support — `elgibor-solution/laravel-support` ^1.2
+- Namespace `ElgiborSolution\Support`. Config `config/elgibor.php` (`responses.envelope`, `tenancy.*`,
+  `numbering.{migrations,require_tenant}`). No routes, permissions or events. Pulled in by every package; docs in its
+  README (no AGENTS.md). 1.2 loads the `elgibor_sequences` migration: run `php artisan migrate`.
+- `Numbering\Sequence` (facade; `Numbering\SequenceGenerator` singleton): `next($format, ?$tenant, ?$date, $tokens,
+  ?$connection)` (inside a DB transaction, else `Exceptions\SequenceOutsideTransactionException`; gapless, rollback
+  releases), `nextWithGaps()`, `peek()`, `prepare()` / `seed($format, $lastValue, ...)` (outside transactions). Tokens
+  `{YEAR}` `{YY}` `{MONTH}` `{DAY}` `{SEQ}` / `{SEQ:n}` + custom (`[A-Za-z0-9._-]{1,32}`). Scope (tenant, key), tenant
+  default `TenantResolver::current()` else `''`. `Sequence::fake()` → `Testing\SequenceFake` (`issued()`,
+  `assertIssued()`). laravel-accounting keeps its own journal sequences.
 - `Http\ApiResponse` (`enabled()`, `success`, `created`, `paginated`, `error`), `Http\PackageRoutes` (`api`,
   `webhooks`, `marker`), `Tenancy\TenantResolver` (`current`, `requested`, `named`, `forUser`, `allows`, `runAs`),
   `Payments\PaymentReceived` (+ `DerivesIdempotencyKey`, `Amount::normalize()`), `Config\LegacyConfig`,
@@ -28,7 +35,7 @@ layer, so package signing, persistence and events really run) and builders for s
 never active unless the test calls `fake()`. App tests call `Http::preventStrayRequests()` and never hit a real
 provider host or hand-roll signatures where a fake exists.
 
-## laravel-auth — `elgibor-solution/laravel-authentication` ^3.0 (tags `vX.Y.Z`)
+## laravel-auth — `elgibor-solution/laravel-authentication` ^3.1 (tags `vX.Y.Z`)
 - Namespace `ElgiborSolution\Authentication`. Migrations: auto (also publishable).
 - Install: `composer require ...`, `php artisan authentication:install` (renamed from `elgibor-auth:install`; sets up
   Passport, the `api` guard and the `User` traits), `php artisan migrate`, `php artisan authentication:sync-permissions`.
@@ -42,7 +49,13 @@ provider host or hand-roll signatures where a fake exists.
 - `Gate::before` grants any valid 3-segment ability the user's active role has; returns null otherwise.
 - Event `Events\UserAuthenticated($user, Request $request)`: a listener returning false/string/array cancels login (401).
 - Permissions: `System.Users.ResetPassword`, `System.Users.View`, `System.Roles.Create`, `System.Roles.Edit`,
-  `System.Roles.Delete`, `System.Permissions.Edit`.
+  `System.Roles.Delete`, `System.Permissions.Edit`, `System.Menus.View`, `System.Menus.Edit`, `System.Menus.Manage`.
+- Menu (3.1): items in `authentication.menu` and every config's `menu` key (`key`, `label`, `icon`, `route` | `url`,
+  `parent`, `order`, `permission` string or any-of list, `context` global|tenant|all, `badge` = `Contracts\MenuBadge`
+  class). `authentication:sync-menu {--dry-run}` stores them in `menu_items` (never touches tenant rows or `hidden`).
+  `GET api/me/menu` (ETag / 304) = tree filtered by role permissions; admin `api/menus` (tenant overrides can't change
+  `permission`/`route`/`url`). `Contracts\MenuResolver`, `Models\MenuItem`, `Testing\MenuFake::fake($tree)`
+  (`assertResolvedFor`, `assertNotResolved`). Hidden ≠ authorized.
 - Gotchas: keep Passport password grant disabled; never `Cache::flush()`, use `Support\AuthCache::invalidate()`.
 
 ## laravel-2fa — `elgibor-solution/laravel-2fa` ^2.3
@@ -73,7 +86,7 @@ provider host or hand-roll signatures where a fake exists.
   `AccountingPeriodLockedException` (use `PeriodLockedException`). `AccountingException` implements `ApiException`
   (envelope `code`).
 
-## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.4 (minor)
+## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.5 (minor)
 - Namespace `ESolution\Inventory`. Migrations: auto. `inventory:install`. No routes, no permissions (apps guard their
   own endpoints with `Inventory.<Resource>.<Action>`). Bridges tested with accounting ^4 and approval-flow ^2
   (optional packages, no composer constraint).
@@ -82,6 +95,9 @@ provider host or hand-roll signatures where a fake exists.
 - Events: `Events\DocumentPosted`, `Events\AccountingSyncFailed`, `Events\ReorderPointReached`.
 - Commands: `inventory:validate-config`, `inventory:modules`, `inventory:accounting:validate`,
   `inventory:accounting:sync [--list]`, `inventory:approval:validate`, `inventory:reorder:check`.
+- 4.5: opt-in document numbering `inventory.numbering` (`enabled` false; `default` / per-type formats such as
+  `purchase_receipt` `GR/{YEAR}/{MONTH}/{SEQ:4}`) via `Sequence::next()` inside the posting transaction, per
+  organization; `post()`, `transfer()`, `reverse()` without a `documentNo` get one. Run `migrate` first.
 - See the `esol-inventory-flow` skill.
 
 ## laravel-approval-flow — `e-solution/laravel-approval-flow` ^2.0 (on Packagist, `e-solution` vendor)
@@ -166,7 +182,7 @@ provider host or hand-roll signatures where a fake exists.
   `assertPaymentSent`, `assertStatusChecked`, `assertPaymentSentTimes($n)`, `assertNothingSent`). No inbound builder
   (no inbound routes).
 
-## laravel-whatsapp — `elgibor-solution/laravel-whatsapp-meta` ^3.0
+## laravel-whatsapp — `elgibor-solution/laravel-whatsapp-meta` ^3.1
 - Namespace `ESolution\WhatsApp`. Migrations: auto. `whatsapp:install`. Routes `whatsapp.routes` = `enabled`, `prefix`
   `whatsapp`, `middleware`, `webhook_middleware` (removed top-level `routes_prefix`, `routes_middleware`,
   `webhook_middleware`; `tenant_attribute` / `WHATSAPP_TENANT_ATTRIBUTE`; `WhatsappAccount::tenantOf()` →
@@ -186,8 +202,15 @@ provider host or hand-roll signatures where a fake exists.
   `Testing\WhatsAppWebhook::sent|delivered|read|failed($message)`, `inboundText($from, $text, $account)`,
   `inbound(...)`, `->withSecret('wrong')`, `->unsigned()`. Factories `WhatsappAccount::factory()` (`default()`),
   `WhatsappMessage::factory()`. Sends run in `SendMessageJob`: sync queue in tests.
+- Notifications (3.1): channel `whatsapp` (`Notifications\WhatsAppChannel`), `toWhatsApp($notifiable)` returns
+  `Notifications\WhatsAppMessage::text($body)` / `::template($name, $lang, $components)`, `->tenant($key)`,
+  `->account($id)`; number from `routeNotificationForWhatsApp()`, normalized to E.164
+  (`whatsapp.notifications.default_country_code` 62). Same sender as the API (message rows, status webhooks).
+  Failures: `NotificationFailed` with `data['code']` (`WHATSAPP_INVALID_NUMBER`, `WHATSAPP_NO_ACCOUNT`, ...); transient
+  ones rethrown. No opt-out list. Fake: `assertNotificationSent($class, ?$to, ?fn)`, `assertNotificationNotSent`,
+  `assertNotificationFailed($class, ?$code)`, `notificationsSent()`.
 
-## laravel-email — `elgibor-solution/laravel-email` ^3.0
+## laravel-email — `elgibor-solution/laravel-email` ^3.1
 - Namespace `ESolution\LaravelEmail`. Migrations: auto. `laravel-email:install`. Config key `esolution_email`
   (`config/esolution_email.php`); the `laravel_email` merge shim is removed (a leftover `config/laravel_email.php`
   throws: move its values). Routes `esolution_email.routes` (`enabled`, `prefix` `laravel-email`, `middleware`,
@@ -199,6 +222,46 @@ provider host or hand-roll signatures where a fake exists.
   `assertNotSent`, `assertSentCount`, `assertNothingSent`, `sent()`. `Testing\SendGridWebhook::<event>($recipient)`
   (`delivered`, `bounce`, `open`, `click`, `dropped`, `spamreport`, ...), `->add(...)`, `->signedAt($ts)`,
   `->withInvalidSignature()`, `->unsigned()`. Factories `EmailTemplate`, `Broadcast`, `BroadcastRecipient`.
+- Notifications (3.1): channel `esolution-email` (`Notifications\EmailChannel`), `toEsolutionEmail($notifiable)`
+  returns `Notifications\EmailMessage` (`subject`, `html`, `text`, `from`, `header`, `customArgs`, `provider`);
+  address from `routeNotificationForEsolutionEmail()` else the `mail` route. Suppressed addresses skipped.
+  Failures: `NotificationFailed` (`EMAIL_INVALID_ADDRESS`, `EMAIL_SEND_FAILED` transient, ...). Fake:
+  `SendGridFake` `assertNotificationSent($class, ?$to)`, `assertNotificationNotSent`, `notificationSends()`.
+
+## laravel-attachments — `elgibor-solution/laravel-attachments` ^1.0
+- Namespace `ElgiborSolution\Attachments`. Migrations: auto (`attachments`, ULID ids). `attachments:install`. Docs:
+  README (no AGENTS.md in the dist). Config `attachments`: `disk` (private only: `public` / public-visibility disks
+  refused at boot), `routes.{enabled,prefix,middleware,download_middleware,upload,presign}`, `attachables`,
+  `url_ttl`, `delivery`, `dedupe`, `scanner` (`clamav`), `denied_mimes`, `defaults`, `collections.<name>`.
+- `Concerns\HasAttachments`: `attach($file, $collection, ?$name, ?$tenant)`, `attachments(?$collection)`,
+  `firstAttachment()`, `detach()`, `purge()`. `AttachmentManager`: `temporaryUrl($a, $inline, $ttl)`, `presign()`,
+  `complete()`, `response()`. `Models\Attachment` (`isDownloadable()`, `readStream()` without tenant/Gate checks).
+- Routes `api/attachments`: `POST /` (`Attachments.Files.Create` + Gate `attachments.create`), `POST presign` (S3:
+  presigned POST form `upload.fields` + `file`), `POST {id}/complete` (uploader), `GET {id}`, `GET {id}/download`
+  (signed + tenant 404 + Gate `attachments.view` 403 + `clean` 423).
+- App Gates `attachments.view` ($user, Attachment) and `attachments.create` ($user, Model, collection) deny until
+  defined (`Gate::before` alone does not allow). Exceptions `AttachmentRejected` (422), `AttachmentNotAvailable`
+  (423), `TenantMismatch` (403). Events `AttachmentStored|Scanned|Infected|Deleted`. Commands `attachments:prune`,
+  `attachments:rescan`.
+- Testing: `Testing\AttachmentsFake::fake()` (`assertStored`, `assertNothingStored`, `assertDownloaded`,
+  `assertNothingDownloaded`); upload real bytes (`createWithContent`), sniffing rejects empty files.
+
+## laravel-documents — `elgibor-solution/laravel-documents` ^1.0
+- Namespace `ElgiborSolution\Documents`. Migrations: auto (`document_brandings`, `document_templates`).
+  `documents:install`. Docs: README (no AGENTS.md in the dist). Optional: laravel-attachments (`store()`, `queue()`),
+  `spatie/browsershot` (`DOCUMENTS_PDF_DRIVER=browsershot`).
+- Facade `Facades\Documents::make($type, DocumentData|array $data, ['paper' => a4|a5|thermal-58|thermal-80,
+  'locale' => id|en])` → `RenderedDocument` (`html()`, `pdf()`, `stream()`, `download()`, `escpos()`,
+  `store($model, $collection)`, `queue()`, `shouldQueue()`, `filename()`). Types `invoice`, `receipt`,
+  `receipt-thermal`, `quotation`, `delivery-note`, `purchase-order` (DTOs `Data\InvoiceData`, ...).
+- Totals verified at `documents.money.scale` → `Exceptions\InconsistentTotalsException` (422); floats rejected; never
+  computes tax. Helpers `Support\Terbilang`, `Support\Money`, `Support\Dates`, `Support\Qr`, `Support\SampleData`.
+- Branding `Contracts\BrandingResolver` (config default; `DOCUMENTS_BRANDING_DRIVER=database` per tenant). Templates:
+  `vendor:publish --tag=documents-views`; tenant templates (sandboxed, never Blade) behind `documents.templates.enabled`.
+- Routes `api/documents`: `branding` (`Documents.Brandings.View|Edit`), `templates` (`Documents.Templates.View|Edit|Preview`);
+  `Documents.Central` for shared rows. Events `DocumentStored`, `DocumentFailed` (queued renders).
+- Testing: `Testing\DocumentsFake::fake()` (`assertRendered($type, ?fn)`, `assertNotRendered`, `assertRenderedCount`,
+  `rendered()`; validation + totals still run, `pdf()` returns `DocumentsFake::PDF`).
 
 ## laravel-chatwoot — `elgibor-solution/laravel-chatwoot` ^3.0
 - Namespace `ESolution\Chatwoot`. Migrations: publish (`chatwoot:install --database-config`), only for

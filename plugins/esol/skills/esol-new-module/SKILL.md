@@ -1,6 +1,6 @@
 ---
 name: esol-new-module
-description: Add a CRUD or business module (e.g. Sales Orders, Purchase Requests, Customers) to a Laravel app built on the elgiborsolution packages. Use when creating models/migrations/controllers/routes for a new resource, defining Module.Resource.Action permissions and syncing them, guarding routes with can: abilities, adding multi-step approval through e-solution/laravel-approval-flow, deciding between hand-written CRUD and laravel-form-builder / laravel-report-builder, or writing feature tests for permission-guarded endpoints.
+description: Add a CRUD or business module (e.g. Sales Orders, Purchase Requests, Customers) to a Laravel app built on the elgiborsolution packages. Use when creating models/migrations/controllers/routes for a new resource, defining Module.Resource.Action permissions and syncing them, guarding routes with can: abilities, document numbers (Sequence, never max()+1), file uploads (laravel-attachments, never the public disk), invoice/receipt PDFs (laravel-documents), menu items (authentication:sync-menu), WhatsApp/email notifications (Laravel Notification channels), adding multi-step approval through e-solution/laravel-approval-flow, deciding between hand-written CRUD and laravel-form-builder / laravel-report-builder, or writing feature tests for permission-guarded endpoints.
 ---
 
 # New module checklist
@@ -8,7 +8,8 @@ description: Add a CRUD or business module (e.g. Sales Orders, Purchase Requests
 Read `vendor/<package>/AGENTS.md` for every package you touch (start with
 `vendor/elgibor-solution/laravel-authentication/AGENTS.md`) and its `docs/openapi.json` before calling or
 mirroring a package route (request/response shapes, `x-permission`). Approval details: [approval.md](approval.md).
-Builders: [builders.md](builders.md).
+Builders: [builders.md](builders.md). Numbers, files, print, menu, notifications:
+[building-blocks.md](building-blocks.md).
 
 ## 0. Decide the shape
 
@@ -33,12 +34,19 @@ return [
             'post'   => 'Sales.Orders.Post',
         ],
     ],
+    // Navigation for this module (laravel-authentication ^3.1); `authentication:sync-menu` discovers it.
+    'menu' => [
+        ['key' => 'sales', 'label' => 'Sales', 'icon' => 'cart', 'order' => 200],
+        ['key' => 'sales.orders', 'label' => 'Orders', 'parent' => 'sales', 'route' => 'sales.orders.index',
+         'permission' => 'Sales.Orders.View'],
+    ],
 ];
 ```
 
 ```bash
 php artisan authentication:sync-permissions --dry-run   # expect "Would create: Sales.Orders.View" ...
 php artisan authentication:sync-permissions
+php artisan authentication:sync-menu --dry-run && php artisan authentication:sync-menu
 ```
 
 Discovery reads the `permissions` key of every top-level config (nested maps flattened). Exactly three
@@ -58,7 +66,8 @@ return new class extends Migration {
         Schema::create('sales_orders', function (Blueprint $table) {
             $table->id();
             $table->string('tenant_id')->nullable()->index();   // if multi-tenant
-            $table->string('number')->unique();
+            $table->string('number', 64);                       // from Sequence::next(), see step 5b
+            $table->unique(['tenant_id', 'number']);
             $table->decimal('total_amount', 18, 2);
             $table->string('status')->default('draft');
             $table->string('status_txt')->nullable();           // approval-flow default_status_field (approval_status if inventory approval is used)
@@ -113,6 +122,23 @@ active role. Inside services, use `Gate::authorize(config('sales.permissions.ord
 - Sort/filter columns only from an allow-list; never `orderByRaw` / `whereRaw` / `DB::raw` with input.
 - Multi-step writes in `DB::transaction`; lock the row you check (`lockForUpdate`) before changing state.
 - Posted/finalized records: block update and delete; correct by a reversing record.
+
+## 5b. Numbers, files, print, notifications (use the package, never hand-roll)
+
+Details and examples: [building-blocks.md](building-blocks.md).
+
+- **Document number:** `ElgiborSolution\Support\Numbering\Sequence::next('SO/{YEAR}/{MONTH}/{SEQ:4}', date: $date)`
+  inside the `DB::transaction` that saves the row (gapless and per tenant; outside a transaction it throws
+  `SequenceOutsideTransactionException`). Never `max()+1` or `count()+1`. Inventory documents: `inventory.numbering.enabled`.
+- **Uploads:** `HasAttachments` on the model, `$model->attach($file, 'collection')` or `POST api/attachments`
+  (`attachments.attachables` + Gate `attachments.create`). Downloads only through
+  `AttachmentManager::temporaryUrl()`, with the app Gate `attachments.view` (same tenant AND allowed on the record).
+  Direct S3: `presign` (presigned POST form) then `complete`. Never the `public` disk or `Storage::url()`.
+- **Print:** `ElgiborSolution\Documents\Facades\Documents::make('invoice'|'receipt'|..., $data)` → `download()` /
+  `store($model, 'invoices')` / `escpos()`. Totals are verified and the package never computes tax.
+- **Notify people:** a queued `Notification` with `via()` `['whatsapp', 'esolution-email']`, `toWhatsApp()` →
+  `ESolution\WhatsApp\Notifications\WhatsAppMessage` (`->tenant($row->tenant_id)`), `toEsolutionEmail()` →
+  `ESolution\LaravelEmail\Notifications\EmailMessage`. No direct `WhatsApp::sendText()` / SendGrid calls.
 
 ## 6. Approval (optional)
 
@@ -177,7 +203,10 @@ If the module calls a provider, test it through the package fake, never the real
 `Http::preventStrayRequests()` (in `TestCase::setUp()`), then `BniFake` / `BriFake` / `BcaFake::fake()` (payments,
 see `esol-add-payment`), `WhatsAppFake::fake()` + `WhatsAppWebhook::delivered($message)`, `SendGridFake::fake()` +
 `SendGridWebhook::bounce($recipient)`, `GoSendFake::fake()` + `GoSendWebhook::delivered($delivery)`,
-`LokiFake::fake()->assertLogged('error', fn ($message, $context) => ...)`. They live in each package's
+`LokiFake::fake()->assertLogged('error', fn ($message, $context) => ...)`, `AttachmentsFake::fake()` (`assertStored`,
+`assertDownloaded`), `DocumentsFake::fake()` (`assertRendered('invoice', fn ($data) => ...)`), `Sequence::fake()`
+(`assertIssued`), and notifications through `WhatsAppFake` / `SendGridFake` `assertNotificationSent(Notif::class, $to)`
+(table in [building-blocks.md](building-blocks.md)). They live in each package's
 `<Namespace>\Testing` namespace; every `fake()` throws outside the `testing` environment. Build inbound webhooks with the
 builders (`->send($this)`), not hand-computed signatures. laravel-starter `tests/Feature/Examples/` has one test per
 integration.
@@ -190,3 +219,8 @@ integration.
 - Forgetting `authentication:sync-permissions` after adding names (the route then always 403s).
 - Trusting `tenant_id` from the request body or `X-Tenant` without `TenantResolver::allows()`.
 - Hand-rolled envelope arrays (`['success' => true, ...]`): use `ApiResponse`, its shape is pinned by tests.
+- `max('number') + 1` / `count() + 1` numbering (duplicates under concurrency): `Sequence::next()` in the transaction.
+- Uploads on the `public` disk, `Storage::url()` links, or client filenames in paths: laravel-attachments.
+- Hand-built invoice HTML + dompdf, hand-written terbilang: laravel-documents.
+- WhatsApp/email "notifications" through the facade or SendGrid SDK in controllers: Notification channels.
+- A menu item without its route also guarded by `can:` (a hidden item is not authorization).
