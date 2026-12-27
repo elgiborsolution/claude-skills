@@ -6,7 +6,8 @@
   string $sourceType = 'inventory', ?string $sourceId = null, ?string $partyType = null, ?string $partyId = null,
   array $meta = [], array $additionalJournalLines = [], ?string $accountingServiceCode = null,
   mixed $tenantIdentity = null, string $approvalAction = 'create', array $approvalData = [],
-  array $approvalMetadata = [], array $reservationConsumptions = [])`
+  array $approvalMetadata = [], array $reservationConsumptions = [], ?string $documentNo = null)`; `documentNo`
+  is stored unchanged; null + `inventory.numbering.enabled` = auto number (4.5)
 - `LineData(int $itemId, int $uomId, int $warehouseId, int|float|string $qty, ?int $storageLocationId = null,
   int|float|string $qtyBonus = 0.0, int|float|string|null $unitCost = null, ?int $batchId = null,
   ?int $serialId = null, array $meta = [], int|float|string|null $transactionPrice = null,

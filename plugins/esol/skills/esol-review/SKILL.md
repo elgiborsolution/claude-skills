@@ -1,6 +1,6 @@
 ---
 name: esol-review
-description: Review a diff, branch or PR in a Laravel app or package of the elgiborsolution ecosystem (laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-payment-bni/bri/bca, laravel-authentication, builders, messaging). Use when asked to review code, check a PR before merge, or audit a change for money/float bugs, Module.Resource.Action permission gaps, tenant isolation, raw SQL from input, webhook signature and idempotency, migration safety (rerun-safe, never edit released migrations), CHANGELOG/semver, and missing tests. Produces a findings list with file:line.
+description: Review a diff, branch or PR in a Laravel app or package of the elgiborsolution ecosystem (laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-payment-bni/bri/bca, laravel-authentication, builders, messaging). Use when asked to review code, check a PR before merge, or audit a change for money/float bugs, Module.Resource.Action permission gaps, tenant isolation, hand-rolled document numbering / public-disk uploads / invoice PDFs / WhatsApp-email glue that a package already covers, raw SQL from input, webhook signature and idempotency, migration safety (rerun-safe, never edit released migrations), CHANGELOG/semver, and missing tests. Produces a findings list with file:line.
 argument-hint: "[base-ref or PR branch]"
 ---
 
@@ -64,6 +64,34 @@ Read the touched files fully, not just hunks. For any package API the diff calls
   stuck `queued` broadcast messages after `broadcast.stuck_after_minutes`).
 - Secrets/tokens never logged or returned.
 
+**Hand-rolling what a package does (apps)**
+- Document numbers built with `max(...) + 1`, `count() + 1`, `->latest()->value('number')`, `orderByDesc('id')->first()`
+  + increment, a hand-made counter table, `Cache::increment`, or `lockForUpdate` on a "last number" row: finding (major,
+  duplicates under concurrency). Fix: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: ...)` inside the
+  saving `DB::transaction` (laravel-support ^1.2). `Sequence::next()` outside a transaction, or in a job without
+  `tenant:` / `runAs()` in a multi-tenant app (shared `''` series): finding. Tests pass either way under
+  `RefreshDatabase`, so check the call site. Slow work (PDF render, HTTP, notifications) inside the numbering
+  transaction holds the counter lock: minor, move it after commit. A `unique(['tenant_id', 'number'])` with a nullable
+  `tenant_id` (NULLs are distinct) or a global `unique('number')` in a multi-tenant app: finding. Inventory documents:
+  `inventory.numbering.enabled`.
+- Uploads stored on the `public` disk (`->store(..., 'public')`, `Storage::disk('public')`, `storePublicly`,
+  `Storage::url()` links), a disk with `'visibility' => 'public'`, a client filename in a storage path, or a download
+  controller that streams `Storage::get()` / `response()->download()` without tenant + authorization checks: finding
+  (blocker when it is tenant data). Fix: `HasAttachments` + `attach()`, downloads via `AttachmentManager::temporaryUrl()`.
+  With laravel-attachments: the Gate `attachments.view` must exist and check tenant + `can('view', $a->attachable)`.
+  A Gate returning `true` for everyone, an uploader-only Gate, or an `uploaded_by === $user` fallback (users who lost
+  access to the record keep its files) = major. `attachments.attachables` entries need an `attachments.create` Gate
+  that checks the record.
+- Invoice / receipt / quotation / delivery note / PO PDFs from hand-built Blade + `Dompdf` / `Pdf::loadView`, or a
+  hand-written terbilang / IDR formatter: finding (minor; major if dompdf runs with remote or PHP enabled, or renders
+  tenant-supplied Blade). Fix: `ElgiborSolution\Documents\Facades\Documents::make($type, $data)`.
+- Notifying people through `WhatsApp::sendText()` / `sendTemplate()`, `WhatsAppService`, the SendGrid SDK, `Mail::raw()`
+  or a custom notification channel for these providers: finding (minor). Fix: a queued `Notification` with
+  channels `whatsapp` / `esolution-email`. A queued WhatsApp notification in a multi-tenant app without
+  `->tenant(...)` on the `WhatsAppMessage`, or a notification that is not `ShouldQueue`: finding (major / minor).
+- Menu config items without a `can:` guard on the target route, or menu visibility treated as authorization: finding.
+  New `menu` config keys need `authentication:sync-menu` in the deploy / seeder.
+
 **Ledger integrity**
 - No update/delete of posted journals or inventory documents; corrections by `reverse()`.
 - No query-builder mass writes to `acc_*` / `inv_*`.
@@ -116,7 +144,9 @@ Read the touched files fully, not just hunks. For any package API the diff calls
   `MailManager` doubles, `Http::fake` of a provider host) where a package fake/builder exists: `BniFake`/`BniCallback`
   (bni ≥ 2.4.0), `BriFake`/`BriCallback` (bri ≥ 3.4.0), `BcaFake` (bca ≥ 2.3.0), `WhatsAppFake`/`WhatsAppWebhook`
   (whatsapp ≥ 2.4.0), `GoSendFake`/`GoSendWebhook` (gosend ≥ 2.2.0), `SendGridFake`/`SendGridWebhook`
-  (email ≥ 2.4.0), `LokiFake` (loki ≥ 2.3.0). Severity `minor`; `major` if the test can reach a real host.
+  (email ≥ 2.4.0), `LokiFake` (loki ≥ 2.3.0), `AttachmentsFake` (attachments 1.0), `DocumentsFake` (documents 1.0),
+  `Sequence::fake()` (support ≥ 1.2), `MenuFake` (auth ≥ 3.1); notification channels via `WhatsAppFake` / `SendGridFake`
+  `assertNotificationSent()` (whatsapp / email ≥ 3.1). Severity `minor`; `major` if the test can reach a real host.
 - Fakes are test-only (they throw outside `APP_ENV=testing`): a `*Fake::fake()` or `*Callback`/`*Webhook` builder
   in `app/`, `routes/`, seeders or commands is a finding.
 

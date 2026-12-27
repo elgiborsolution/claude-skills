@@ -1,6 +1,6 @@
 ---
 name: esol-start
-description: Orient in a Laravel app that uses elgiborsolution / elgibor-solution / e-solution packages (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-form-builder, laravel-report-builder, laravel-payment-bni/bri/bca, laravel-whatsapp-meta, laravel-email, laravel-chatwoot, laravel-botpress, laravel-delivery-gosend, laravel-2fa, laravel-database-encryption, laravel-loki-logging). Use at the start of any task in such an app, when choosing which package covers a need (journals, stock, approvals, VA/QRIS, WhatsApp, email, roles/permissions), before writing code against a package API, or after installing a package (permission sync).
+description: Orient in a Laravel app that uses elgiborsolution / elgibor-solution / e-solution packages (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-form-builder, laravel-report-builder, laravel-payment-bni/bri/bca, laravel-whatsapp-meta, laravel-email, laravel-chatwoot, laravel-botpress, laravel-delivery-gosend, laravel-2fa, laravel-database-encryption, laravel-loki-logging, laravel-attachments, laravel-documents). Use at the start of any task in such an app, when choosing which package covers a need (journals, stock, approvals, VA/QRIS, WhatsApp, email, roles/permissions, menus, document numbers, file uploads, invoice/receipt PDFs, notifications), before writing code against a package API, or after installing a package (permission sync).
 ---
 
 # Start here: apps on the elgiborsolution packages
@@ -15,7 +15,8 @@ ls vendor/elgibor-solution vendor/e-solution 2>/dev/null
 ## 2. Read the package's own docs before coding
 
 Every package ships `AGENTS.md` (install, public API, routes + abilities, config, permissions,
-events, testing, invariants) and `llms.txt`. Read the copy that matches the **installed** version:
+events, testing, invariants) and `llms.txt` (laravel-support, laravel-attachments and laravel-documents: read
+`README.md`, their installed copy has no AGENTS.md). Read the copy that matches the **installed** version:
 
 ```bash
 cat vendor/<composer-name>/AGENTS.md      # e.g. vendor/elgibor-solution/laravel-accounting/AGENTS.md
@@ -24,7 +25,7 @@ cat vendor/<composer-name>/AGENTS.md      # e.g. vendor/elgibor-solution/laravel
 For HTTP routes, read `vendor/<composer-name>/docs/openapi.json` (OpenAPI 3.1): exact request bodies,
 responses (both shapes, see rule 8), auth and the required ability per operation in `x-permission`. Shipped by
 every package with routes (approval-flow, auth, 2fa, accounting, form-builder, report-builder, payment-bni,
-payment-bri, whatsapp, chatwoot, botpress, delivery-gosend, email); inventory, bca, database-encryption and
+payment-bri, whatsapp, chatwoot, botpress, delivery-gosend, email, attachments, documents); inventory, bca, database-encryption and
 loki-logging have no routes. Upgrading from an older major: `vendor/<composer-name>/UPGRADE.md`. Catalog and
 version matrix: `https://github.com/elgiborsolution/.github` (`CATALOG.md`, `COMPATIBILITY.md`). Don't guess
 payloads or abilities.
@@ -41,10 +42,15 @@ Full package map with permissions and gotchas: [packages.md](packages.md).
 
 Current majors (2026-12-26): every package requires PHP ^8.3, Laravel 12 or 13 and
 `elgibor-solution/laravel-support` ^1.1 (shared envelope, tenancy, payments and legacy-config contracts).
+Building blocks of 2026-12-27: laravel-support 1.2 (`Sequence`), authentication 3.1 (menu), laravel-attachments
+1.0, laravel-documents 1.0, whatsapp-meta / email 3.1 (notification channels), inventory 4.5 (auto-numbering).
 
 | Need | Repo | Composer name |
 |---|---|---|
-| Login (Passport), roles, `Module.Resource.Action` permissions | laravel-auth | `elgibor-solution/laravel-authentication` |
+| Login (Passport), roles, `Module.Resource.Action` permissions, menus (`/api/me/menu`) | laravel-auth | `elgibor-solution/laravel-authentication` |
+| Document numbers (`INV/{YEAR}/{MONTH}/{SEQ:4}`, gapless, per tenant) | laravel-support | `elgibor-solution/laravel-support` (`Sequence`) |
+| File uploads / attachments (private, tenant-scoped, signed downloads, S3 presign) | laravel-attachments | `elgibor-solution/laravel-attachments` |
+| Invoice / receipt / quotation / delivery note / PO print (PDF, thermal ESC/POS) | laravel-documents | `elgibor-solution/laravel-documents` |
 | Second factor (TOTP, email/SMS/WA codes) | laravel-2fa | `elgibor-solution/laravel-2fa` |
 | Chart of accounts, journals, closing, financial reports | laravel-accounting | `elgibor-solution/laravel-accounting` |
 | Stock, costing, reservations, transfers, stock card | laravel-inventory | `elgibor-solution/laravel-inventory` |
@@ -55,8 +61,8 @@ Current majors (2026-12-26): every package requires PHP ^8.3, Laravel 12 or 13 a
 | BNI VA (eCollection) + QRIS | laravel-payment-bni | `elgibor-solution/laravel-payment-bni` |
 | BRI BRIVA + QRIS | laravel-payment-bri | `elgibor-solution/laravel-payment-bri` |
 | BCA SNAP VA (outbound client only) | laravel-payment-bca | `elgibor-solution/laravel-payment-bca` |
-| WhatsApp Cloud API, templates, broadcasts, OTP tokens | laravel-whatsapp | `elgibor-solution/laravel-whatsapp-meta` |
-| Broadcast email over SendGrid | laravel-email | `elgibor-solution/laravel-email` |
+| WhatsApp Cloud API, templates, broadcasts, OTP tokens, notification channel `whatsapp` | laravel-whatsapp | `elgibor-solution/laravel-whatsapp-meta` |
+| Broadcast email over SendGrid, notification channel `esolution-email` | laravel-email | `elgibor-solution/laravel-email` |
 | Chatwoot API bridge | laravel-chatwoot | `elgibor-solution/laravel-chatwoot` |
 | Botpress v12 bridge | laravel-botpress | `elgibor-solution/laravel-botpress` |
 | GoSend delivery booking + webhook | laravel-delivery-gosend | `elgibor-solution/laravel-delivery-gosend` |
@@ -76,6 +82,7 @@ php artisan <pkg>:install                               # publish config/migrati
 php artisan migrate
 php artisan authentication:sync-permissions --dry-run   # see what would be created
 php artisan authentication:sync-permissions             # create missing permission rows
+php artisan authentication:sync-menu                    # store config `menu` items (auth ^3.1; --dry-run first)
 ```
 
 `sync-permissions` (laravel-authentication) collects `authentication.permissions`, any names you
@@ -87,7 +94,7 @@ Discovered names that are not `Module.Resource.Action` are skipped with a warnin
 Install commands: `authentication:install`, `2fa:install`, `accounting:install`, `inventory:install`,
 `approval:install`, `datasources:install`, `advanced-reports:install`, `database-encryption:install`,
 `bni:install`, `bri:install`, `bca:install`, `whatsapp:install`, `chatwoot:install`, `botpress:install`,
-`gosend:install`, `laravel-email:install`, `loki:install`. Each publishes the package config (plus publish-only
+`gosend:install`, `laravel-email:install`, `loki:install`, `attachments:install`, `documents:install`. Each publishes the package config (plus publish-only
 migrations / views), keeps existing files unless `--force`, never migrates or edits `.env`, and only warns about
 stale config of its own package (stale config of another package still throws), so it is also the way to
 republish after an upgrade.
@@ -143,6 +150,10 @@ lists (it links the package `UPGRADE.md`); never catch or silence it.
 10. **Events are classes.** Bank paid events implement `ElgiborSolution\Support\Payments\PaymentReceived`
    (listen once to the interface, journal with `idempotencyKey()`); approval-flow and WhatsApp dispatch class
    events. String and wildcard listeners, and listeners on an abstract base class, never fire.
+11. **Never hand-roll a building block.** Document numbers: `Sequence::next()` in the saving transaction (never
+   `max()+1`). Uploads: laravel-attachments (never the `public` disk; app Gate `attachments.view`). Invoice/receipt
+   print: laravel-documents. Menu: auth `menu` config + `sync-menu`. WhatsApp/email to people: queued Laravel
+   Notifications on `whatsapp` / `esolution-email`. Details: `esol-new-module` → building-blocks.md.
 
 ## 6. Next skill
 
