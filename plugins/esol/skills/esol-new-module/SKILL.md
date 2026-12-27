@@ -93,8 +93,8 @@ Math on amounts: `ESolution\LaravelAccounting\Support\Money::add($a, $b)` / `bca
 ```php
 $p = config('sales.permissions.orders');
 
-Route::middleware(['api', 'auth:api'])->prefix('api/sales')->group(function () use ($p) {
-    Route::get('orders', [OrderController::class, 'index'])->middleware("can:{$p['view']}");
+Route::middleware(['api', 'auth:api'])->prefix('api/sales')->name('sales.')->group(function () use ($p) {
+    Route::get('orders', [OrderController::class, 'index'])->name('orders.index')->middleware("can:{$p['view']}"); // menu route
     Route::get('orders/{order}', [OrderController::class, 'show'])->middleware("can:{$p['view']}");
     Route::post('orders', [OrderController::class, 'store'])->middleware("can:{$p['create']}");
     Route::put('orders/{order}', [OrderController::class, 'update'])->middleware("can:{$p['edit']}");
@@ -127,7 +127,8 @@ active role. Inside services, use `Gate::authorize(config('sales.permissions.ord
 
 Details and examples: [building-blocks.md](building-blocks.md).
 
-- **Document number:** `ElgiborSolution\Support\Numbering\Sequence::next('SO/{YEAR}/{MONTH}/{SEQ:4}', date: $date)`
+- **Document number:** `ElgiborSolution\Support\Numbering\Sequence::next('SO/{YEAR}/{MONTH}/{SEQ:4}', date: Carbon::parse($date))`
+  (`date:` is a `?CarbonInterface`)
   inside the `DB::transaction` that saves the row (gapless and per tenant; outside a transaction it throws
   `SequenceOutsideTransactionException`). Never `max()+1` or `count()+1`. Inventory documents: `inventory.numbering.enabled`.
   Keep the transaction to number + save (`DB::transaction($fn, 3)`); render/store PDFs and notify after commit.

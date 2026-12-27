@@ -125,7 +125,9 @@ lists (it links the package `UPGRADE.md`); never catch or silence it.
    One block for every package: `config('elgibor.tenancy')`, user attribute `ELGIBOR_TENANT_USER_ATTRIBUTE`
    (default `tenant_id`). A tenant named by `X-Tenant` / `{tenantId}` on a package route is accepted only when the
    Gate `elgibor.tenant-access` (`fn ($user, string $tenantId): bool`, receives the key string) allows it, or,
-   without the Gate, when it equals the user's own tenant; else 403. Jobs, queued listeners, schedules and commands
+   without the Gate, when it equals the user's own tenant; else 403. Defining the Gate replaces the own-tenant rule,
+   so it must allow the own tenant too: `fn ($user, string $t) => $t === (string) $user->tenant_id || <your
+   membership check>`. Jobs, queued listeners, schedules and commands
    have no request user: `app(TenantResolver::class)->runAs($tenantId, fn () => ...)`. Service calls without a
    user: your own service-auth middleware sets the request attribute `elgibor.trusted_tenant`.
 4. **Webhooks/callbacks are idempotent and verified.** Signature first (timing-safe), then a
