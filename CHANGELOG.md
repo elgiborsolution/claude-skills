@@ -3,6 +3,18 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.6.1] - 2026-12-27
+
+### Fixed
+- `Sequence` examples pass a Carbon instance to `date:` (the parameter is `?CarbonInterface`):
+  `date: Carbon::parse($date)` in esol-new-module, esol-review and templates/app-CLAUDE.md.
+- esol-new-module route example names its routes (`->name('sales.')` on the group, `->name('orders.index')`), so the
+  menu item's `route` `sales.orders.index` exists.
+- esol-add-payment/bri.md: exact notify rejection codes `4043412` (BRIVA) / `4045212` (QRIS) "Invalid Bill/Virtual
+  Account" instead of `404xx12`.
+- `elgibor.tenant-access`: defining the Gate replaces the own-tenant rule, so it must also allow the user's own
+  tenant (esol-start, esol-review, templates/app-CLAUDE.md).
+
 ## [0.6.0] - 2026-12-27
 
 Skills use the building blocks released 2026-12-27: laravel-support 1.2.0, laravel-authentication v3.1.0,

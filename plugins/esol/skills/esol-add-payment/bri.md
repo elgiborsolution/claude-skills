@@ -42,7 +42,7 @@ $res = (new QrisMultiTenantClient('default'))->generateQr($invoice->number, '150
 ```
 
 `QrisClient` (singleton) and Non-SNAP `BrivaClient` do not write these logs; with
-`bri.require_stored_bill = true` (default) their payments are rejected by the notify route (`404xx12`).
+`bri.require_stored_bill = true` (default) their payments are rejected by the notify route with `4043412` (BRIVA) / `4045212` (QRIS) "Invalid Bill/Virtual Account".
 
 ## Notify routes (`bri.routes.endpoints.<name>.{enabled,uri}`, prefix `bri.routes.prefix`, `webhook_middleware` `['api']`; `auth.b2b` is added in code)
 

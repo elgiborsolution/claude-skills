@@ -40,14 +40,15 @@ events that exist there or in `vendor/<package>/src`. Upgrading a package across
   routes guarded with `can:`; run `php artisan authentication:sync-permissions` after adding names.
 - Tenant: `app(ElgiborSolution\Support\Tenancy\TenantResolver::class)` (`current()`, `forUser()`, `allows()`), never
   the `X-Tenant` header or request body read directly. Cross-tenant access only through the Gate
-  `elgibor.tenant-access` (`fn ($user, string $tenantId) => ...`); without it a named tenant must equal the user's
+  `elgibor.tenant-access` (`fn ($user, string $tenantId) => ...`; defining it replaces the own-tenant rule, so it must
+  also return true for the user's own tenant); without it a named tenant must equal the user's
   `ELGIBOR_TENANT_USER_ATTRIBUTE` (default `tenant_id`). Jobs, queued listeners and commands:
   `runAs($tenantId, fn () => ...)`.
 - Responses: `ELGIBOR_RESPONSE_ENVELOPE` = <true|false> for this app (default false). On, package API routes answer
   `{status, message, data, errors}` (+ `meta`); app routes use `ApiResponse` the same way. Clients and tests follow it.
 - Config: override package config with small files (keep `routes.prefix` if you override `routes`). A removed or
   renamed key / env var throws `LegacyConfigException`: fix it as the message says, never silence it.
-- Document numbers: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: $date)` inside the saving
+- Document numbers: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: Carbon::parse($date))` inside the saving
   `DB::transaction` (gapless, per tenant), number + save only; render/notify after commit. Multi-tenant:
   `tenant_id` NOT NULL + `unique(['tenant_id', 'number'])`; single-tenant `unique('number')`. Never `max()+1`.
   `RefreshDatabase` hides a missing transaction (tests pass, production throws).

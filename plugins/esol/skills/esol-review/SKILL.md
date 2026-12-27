@@ -36,6 +36,8 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - Tenant from `ElgiborSolution\Support\Tenancy\TenantResolver` (`current()`, `forUser()`), never
   `$request->header('X-Tenant')` or the request body read directly. A tenant id from input passes `allows()`.
 - Cross-tenant access goes through ONE Gate `elgibor.tenant-access` (`fn ($user, string $tenantId)`, key string).
+  Defining it replaces the own-tenant rule (`TenantResolver::allows()` then asks only the Gate): a Gate that does not
+  also return true for the user's own tenant locks users out of their own tenant: finding (major).
   Leftover Gates `accounting-tenant-access` / `datasources.select-tenant`, or config `tenant_attribute` /
   `user_tenant_attribute` / `security.tenant_resolver`, are dead code after the majors: finding.
 - Jobs, queued listeners, schedules and commands name their tenant with `runAs($tenantId, ...)` (there is no request
@@ -67,7 +69,7 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 **Hand-rolling what a package does (apps)**
 - Document numbers built with `max(...) + 1`, `count() + 1`, `->latest()->value('number')`, `orderByDesc('id')->first()`
   + increment, a hand-made counter table, `Cache::increment`, or `lockForUpdate` on a "last number" row: finding (major,
-  duplicates under concurrency). Fix: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: ...)` inside the
+  duplicates under concurrency). Fix: `ElgiborSolution\Support\Numbering\Sequence::next($format, date: Carbon::parse($date))` inside the
   saving `DB::transaction` (laravel-support ^1.2). `Sequence::next()` outside a transaction, or in a job without
   `tenant:` / `runAs()` in a multi-tenant app (shared `''` series): finding. Tests pass either way under
   `RefreshDatabase`, so check the call site. Slow work (PDF render, HTTP, notifications) inside the numbering
