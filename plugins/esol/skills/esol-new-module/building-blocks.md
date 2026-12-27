@@ -195,7 +195,9 @@ Notification::route('whatsapp', '0812-3456-7890')->route('esolution-email', 'ana
 **RefreshDatabase hides a missing transaction.** It wraps every test in a transaction, so `Sequence::next()` with no
 `DB::transaction` around it passes in tests and throws `SequenceOutsideTransactionException` in production. Read each
 call site. Add one test that runs without the wrapping transaction: extend the framework `TestCase` (not the
-app's RefreshDatabase one), run `migrate:fresh` in `setUp()` (or use `DatabaseMigrations` if every package `down()`
+app's RefreshDatabase one), run `migrate:fresh` in `setUp()` and reset
+`RefreshDatabaseState::$migrated = false` in `tearDown()` so later RefreshDatabase tests rebuild the schema (without
+it, MySQL/PG CI fails on dropped tables while SQLite passes) (or use `DatabaseMigrations` if every package `down()`
 works on your DB), and assert that the exception is thrown outside `DB::transaction`. Example:
 laravel-starter `tests/Feature/SequenceOutsideTransactionTest.php`.
 
