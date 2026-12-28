@@ -1,8 +1,8 @@
 {
   "name": "esol",
   "displayName": "Elgibor Solution Laravel",
-  "version": "0.6.1",
-  "description": "Skills for building and maintaining Laravel apps on the elgiborsolution packages (auth, accounting, inventory, approval-flow, payments BNI/BRI/BCA, messaging, builders, numbering, attachments, documents, menus, notifications)",
+  "version": "0.7.0",
+  "description": "Skills for building and maintaining Laravel apps on the elgiborsolution packages (auth, accounting, inventory, approval-flow, payments BNI/BRI/BCA, messaging, builders, numbering, attachments, documents, menus, notifications, module generator)",
   "author": {
     "name": "elgiborsolution",
     "url": "https://github.com/elgiborsolution"

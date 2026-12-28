@@ -4,7 +4,8 @@
 
 Laravel app built on the elgiborsolution packages (majors of 2026-12-26: PHP ^8.3, Laravel 12/13,
 `elgibor-solution/laravel-support` ^1.1; building blocks of 2026-12-27: support ^1.2, authentication ^3.1,
-attachments ^1.0, documents ^1.0, whatsapp-meta / email ^3.1, inventory ^4.5). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
+attachments ^1.0, documents ^1.0, whatsapp-meta / email ^3.1, inventory ^4.5; module generator of 2026-12-28:
+approval-flow ^2.1, support ^1.3, authentication ^3.2, form-builder ^3.0.1, laravel-module-kit ^1.0 dev). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
 session). Package catalog and version matrix: https://github.com/elgiborsolution/.github (`CATALOG.md`,
 `COMPATIBILITY.md`).
 
@@ -26,6 +27,7 @@ Keep only the rows this app uses; add the app's own modules.
 | Data sources / generated CRUD | `elgibor-solution/laravel-form-builder` | `vendor/elgibor-solution/laravel-form-builder/AGENTS.md` |
 | WhatsApp | `elgibor-solution/laravel-whatsapp-meta` | `vendor/elgibor-solution/laravel-whatsapp-meta/AGENTS.md` |
 | Email | `elgibor-solution/laravel-email` | `vendor/elgibor-solution/laravel-email/AGENTS.md` |
+| Generated modules (`modules/*.yaml` → `php artisan esol:make-module`, dev) | `elgibor-solution/laravel-module-kit` | `vendor/elgibor-solution/laravel-module-kit/README.md` |
 | <App module> | app code (`app/<Module>`) | — |
 
 Read the package `AGENTS.md` before using its API, and `vendor/<package>/docs/openapi.json` for package routes

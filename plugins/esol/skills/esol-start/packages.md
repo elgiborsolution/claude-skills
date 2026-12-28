@@ -1,4 +1,4 @@
-# Package map (coordinated majors released 2026-12-26, building blocks 2026-12-27)
+# Package map (coordinated majors released 2026-12-26, building blocks 2026-12-27, module generator 2026-12-28)
 
 Source of truth is always `vendor/<composer-name>/AGENTS.md` (and `docs/openapi.json` for routes, where shipped)
 of the installed version. This file is a
@@ -13,10 +13,10 @@ Every package below requires PHP ^8.3, Laravel 12 or 13 and `elgibor-solution/la
 only when `ELGIBOR_RESPONSE_ENVELOPE=true`, and resolve tenants through `TenantResolver` (rules in SKILL.md).
 Removed keys / env vars listed below throw `LegacyConfigException`.
 
-## laravel-support — `elgibor-solution/laravel-support` ^1.2
+## laravel-support — `elgibor-solution/laravel-support` ^1.3
 - Namespace `ElgiborSolution\Support`. Config `config/elgibor.php` (`responses.envelope`, `tenancy.*`,
-  `numbering.{migrations,require_tenant}`). No routes, permissions or events. Pulled in by every package; docs in its
-  README (no AGENTS.md). 1.2 loads the `elgibor_sequences` migration: run `php artisan migrate`.
+  `numbering.{migrations,require_tenant}`, `lifecycle.migrations`). No routes or permissions. Pulled in by every package; docs in its
+  README (no AGENTS.md). 1.2 loads the `elgibor_sequences` migration, 1.3 `elgibor_lifecycle_history`: run `php artisan migrate`.
 - `Numbering\Sequence` (facade; `Numbering\SequenceGenerator` singleton): `next($format, ?$tenant, ?$date, $tokens,
   ?$connection)` (inside a DB transaction, else `Exceptions\SequenceOutsideTransactionException`; gapless, rollback
   releases), `nextWithGaps()`, `peek()`, `prepare()` / `seed($format, $lastValue, ...)` (outside transactions). Tokens
@@ -27,6 +27,19 @@ Removed keys / env vars listed below throw `LegacyConfigException`.
   `webhooks`, `marker`), `Tenancy\TenantResolver` (`current`, `requested`, `named`, `forUser`, `allows`, `runAs`),
   `Payments\PaymentReceived` (+ `DerivesIdempotencyKey`, `Amount::normalize()`), `Config\LegacyConfig`,
   `Exceptions\LegacyConfigException`, `Console\InstallsPackage`, `bin/esol-lint readme|money`.
+- 1.3 status lifecycle: `Lifecycle\HasLifecycle` on the model + `lifecycle(): Lifecycle`
+  (`Lifecycle::make('status', permissions: 'DataSales.Salesmen', initial: 'active')->transition('Idle', from: ['active'],
+  to: 'idle', reasonRequired: true)`, or `Lifecycle::fromArray($specBlock, 'Module.Resource')`).
+  `$model->transition('Idle', reason: ..., actor: $user)` checks the 3-segment permission (`<prefix>.<Action>`) and the
+  actor's tenant, the reason, then locks the row, re-checks the state, saves and writes `Lifecycle\LifecycleHistory`
+  in one transaction; `startLifecycle()` enters `initial`; a null actor only inside `Lifecycle::asSystem(fn () => ...)`.
+  `allowedTransitions($user)`, `canTransition($action, $user)`, `lifecycleHistory()`, scope `whereTransitionAllowed($action)`.
+  Errors `Lifecycle\LifecycleException`: 403 `LIFECYCLE_FORBIDDEN`, 422 `LIFECYCLE_TRANSITION_NOT_ALLOWED` /
+  `LIFECYCLE_REASON_REQUIRED`. Event `Lifecycle\LifecycleTransitioned` (`subject`, `field`, `action`, `from`, `to`,
+  `reason`, `actor`, `tenant`, `historyId`), after commit.
+- 1.3 `Validation\IndonesianRegionCode($level = 'subdistrict', ?$parent = null)`: dotted Kemendagri code format per
+  level (`province` NN, `city` NN.NN, `district` NN.NN.NN, `subdistrict` NN.NN.NN.NNNN) and consistency with the
+  `$parent` field. Format only: it does not check that the code exists.
 
 **Test fakes** (app tests, see "Testing" lines below): bni ≥ 2.4.0, bri ≥ 3.4.0, bca ≥ 2.3.0, whatsapp ≥ 2.4.0,
 gosend ≥ 2.2.0, email ≥ 2.4.0, loki ≥ 2.3.0 ship `<Namespace>\Testing\*Fake` (outbound, at the HTTP/transport
@@ -35,7 +48,7 @@ layer, so package signing, persistence and events really run) and builders for s
 never active unless the test calls `fake()`. App tests call `Http::preventStrayRequests()` and never hit a real
 provider host or hand-roll signatures where a fake exists.
 
-## laravel-auth — `elgibor-solution/laravel-authentication` ^3.1 (tags `vX.Y.Z`)
+## laravel-auth — `elgibor-solution/laravel-authentication` ^3.2 (tags `vX.Y.Z`)
 - Namespace `ElgiborSolution\Authentication`. Migrations: auto (also publishable).
 - Install: `composer require ...`, `php artisan authentication:install` (renamed from `elgibor-auth:install`; sets up
   Passport, the `api` guard and the `User` traits), `php artisan migrate`, `php artisan authentication:sync-permissions`.
@@ -49,7 +62,19 @@ provider host or hand-roll signatures where a fake exists.
 - `Gate::before` grants any valid 3-segment ability the user's active role has; returns null otherwise.
 - Event `Events\UserAuthenticated($user, Request $request)`: a listener returning false/string/array cancels login (401).
 - Permissions: `System.Users.ResetPassword`, `System.Users.View`, `System.Roles.Create`, `System.Roles.Edit`,
-  `System.Roles.Delete`, `System.Permissions.Edit`, `System.Menus.View`, `System.Menus.Edit`, `System.Menus.Manage`.
+  `System.Roles.Delete`, `System.Permissions.Edit`, `System.Menus.View`, `System.Menus.Edit`, `System.Menus.Manage`,
+  `System.Users.ResendActivation` (3.2).
+- User provisioning (3.2, tables `user_provisions`, `user_activations`): `ElgiborSolution\Authentication\Facades\UserProvisioner`
+  `provision($attributes, roles: [one role name], tenant:, subject:, channels:, match:, forceLink:)` creates an inactive
+  user linked to a domain record inside the caller's transaction (idempotent per subject), sends an activation code
+  after commit; `provisionFor($subject, $specBlock)` (module spec `provision_user`), `isPending($user)`,
+  `userFor($subject)`. Existing user: 409 `USER_ALREADY_EXISTS` (`Provisioning\UserProvisioningException`); `match`
+  links a pending user, others need `forceLink` (409 `USER_LINK_REFUSED`). Privileged attributes are refused.
+- Activation: `POST {prefix}/activate` (identifier per `login_fields`, `code`, `password`, `password_confirmation`),
+  `POST {prefix}/activate/resend` (throttled, uniform answers), `POST {prefix}/user/{uuid}/activation/resend`
+  (`System.Users.ResendActivation`). Config `activation.{code_length,ttl,max_attempts,channels,notification,whatsapp_template}`;
+  channels `mail`, `database` (no code), `whatsapp`, `esolution-email`. Login refuses a pending user (401). Events
+  `Events\UserProvisioned`, `Events\UserActivated` (after commit). `Testing\UserProvisionerFake::fake()`.
 - Menu (3.1): items in `authentication.menu` and every config's `menu` key (`key`, `label`, `icon`, `route` | `url`,
   `parent`, `order`, `permission` string or any-of list, `context` global|tenant|all, `badge` = `Contracts\MenuBadge`
   class). `authentication:sync-menu {--dry-run}` stores them in `menu_items` (never touches tenant rows or `hidden`).
@@ -100,7 +125,7 @@ provider host or hand-roll signatures where a fake exists.
   organization; `post()`, `transfer()`, `reverse()` without a `documentNo` get one. Run `migrate` first.
 - See the `esol-inventory-flow` skill.
 
-## laravel-approval-flow — `e-solution/laravel-approval-flow` ^2.0 (on Packagist, `e-solution` vendor)
+## laravel-approval-flow — `e-solution/laravel-approval-flow` ^2.1 (on Packagist, `e-solution` vendor)
 - Namespace `ESolution\ApprovalFlow`. Migrations: auto. `approval:install`. Needs `ext-bcmath`, an `api` guard,
   users with the tenant attribute (`ELGIBOR_TENANT_USER_ATTRIBUTE`, default `tenant_id`), approvable models with
   `status_txt` (`default_status_field`) and registered in `approvable_types`.
@@ -108,18 +133,31 @@ provider host or hand-roll signatures where a fake exists.
   `admin_middleware`, `require_identity`, `api_require_tenant`, `admin_require_tenant`. Removed:
   `routes.api_middleware`, `tenant_attribute`, `trust_tenant_header_without_user`, `tenant_resolver`;
   `Drivers\SharedDbTenantResolver` renamed `Drivers\AuthIdentityResolver`. Foreign `X-Tenant` = 403.
-- `Services\WorkflowEngine`: `checkApprovalRequired`, `submit`, `approve`, `reject`, `cancel`, `getStatus`, `getPendingTasks`.
+- `Services\WorkflowEngine`: `checkApprovalRequired`, `submit`, `approve`, `reject`, `returnForRevision`, `resubmit`,
+  `cancel`, `getStatus`, `getPendingTasks`.
+- 2.1 (migration `000017`): workflow/step `options` `key`, `label`, `permission` (3-segment, on top of the task),
+  `checklist` (`[{key, label, required}]`; payload `checklist: {key: {valid, note?}}`, approve needs every required
+  item valid), `allow_return`, `reason_required_on_reject`, `reason_required_on_return`, `resubmit_to`, `max_resubmits`.
+  Routes `POST api/approval/{instanceId}/{approve,reject,return,resubmit}` (`task_id`, `reason`, `checklist`), timeline
+  `GET api/approval/subjects/{type}/{id}` (`type` = `approvable_types` key; requester, approvers or
+  `Approval.Requests.View`; `allowed_actions`, `task_id`). Config `returned_status` (`returned`),
+  `resubmit.{max,restart_at}`, `events.sync` (false). Resolvers `permission` and `requester_superior`
+  (`ApprovalFlow::resolveSuperiorUsing(fn (string $requesterId, ?Model $subject, ApprovalContext $ctx) => ...)`);
+  `ApprovalFlow::resolvePermissionHoldersUsing()`, `resolveActorNamesUsing()`; `Contracts\ContextAwareApproverResolver`.
+  Approvers of another tenant get no task. `Testing\ApprovalFake::fake()`.
 - Events: **class** events from the outbox (`approval:process-outbox`), `Events\ApprovalSubmitted`,
   `ApprovalStepAdvanced`, `ApprovalCompleted`, `ApprovalNeedsAttention` (props `instanceId`, `approvableType`,
-  `approvableId`, `state`, `currentStepId`, `tenantId`). At-least-once; string listeners never fire.
+  `approvableId`, `state`, `currentStepId`, `tenantId`); 2.1 `ApprovalRejected`, `ApprovalReturned`,
+  `ApprovalResubmitted` (also `stepKey`, `actorId`, `reason`, `checklist`, `requesterId`, ...). At-least-once; string
+  listeners never fire. `events.sync` true dispatches them in-process after commit (outbox kept as the retry path).
 - Rule operators `>`/`>=`/`<`/`<=` compare plain decimals with bcmath (no float casts; null never matches).
 - Permissions: `Approval.Requests.Create`, `Approval.Requests.InstantApprove`, `Approval.Settings.{View,Edit}`,
   `Approval.Workflows.{View,Create,Publish}`, `Approval.Rules.{View,Create,Activate}`, `Approval.Metrics.View`,
-  `Approval.AuditLogs.View`.
+  `Approval.AuditLogs.View`, `Approval.Requests.View` (2.1, any timeline).
 - Schedule `approval:process-outbox`, `approval:check-sla`, `approval:anchor-audit`, `approval:metrics-snapshot`,
   `approval:purge-retained`.
 
-## laravel-form-builder — `elgibor-solution/laravel-form-builder` ^3.0
+## laravel-form-builder — `elgibor-solution/laravel-form-builder` ^3.0.1
 - Namespace `ESolution\DataSources`. Migrations: auto. Config `config/datasources.php` (aliases `laravel-form-builder`
   / `data-sources` removed). Routes `datasources.routes.{enabled,prefix,middleware,...}`; removed
   `routes.management.middleware`, `tenancy.user_tenant_attribute`. Tenant selection authorized by
@@ -128,6 +166,16 @@ provider host or hand-roll signatures where a fake exists.
 - Permissions: `FormBuilder.DataSources.{View,Create,Edit,Delete,Run,Debug}`, `FormBuilder.Apis|Forms|Imports|Uploads|DataPickers.{View,Create,Edit,Delete}`,
   `FormBuilder.Tables.{View,Create,Edit,Delete,Run}`, `FormBuilder.Hooks.Create`.
 - Set `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a SELECT-only DB user in production.
+- 3.0.1 (security): a generated API Builder endpoint whose config has a `permission` (`api_permissions`) requires that
+  ability (403, 401 without a user), checked before any hook or query, on every path that reaches the config. Use
+  3-segment names. Run `migrate` (index on `api_permissions.api_config_id`).
+
+## laravel-module-kit — `elgibor-solution/laravel-module-kit` ^1.0 (require-dev; VCS repository until on Packagist)
+- `php artisan esol:make-module {spec} {--dry-run} {--force}`: a YAML module spec
+  (`resources/module-spec.schema.json`, version 1) → migration, model, factory, FormRequests, controller, resource,
+  policy, routes, config (permissions + menu), lifecycle, notifications, approval listener, workflow seeder, feature
+  tests, OpenAPI fragment. Config `module-kit.{namespace,paths.*,user_model,test_case}`. Needs support ^1.3, auth ^3.2,
+  approval-flow ^2.1 (workflow, `default_status_field` = `approval_status`). See the `esol-make-module` skill.
 
 ## laravel-report-builder — `elgibor-solution/laravel-report-builder` ^3.0
 - Namespace `ElgiborSolution\AdvancedReports`, config key `advanced-reports`. Migrations: auto. Routes

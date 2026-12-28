@@ -1,4 +1,4 @@
-# Approval-flow integration (e-solution/laravel-approval-flow ^2.0)
+# Approval-flow integration (e-solution/laravel-approval-flow ^2.1)
 
 Verify against `vendor/e-solution/laravel-approval-flow/AGENTS.md` and README for the installed version.
 
@@ -139,15 +139,37 @@ Event::listen(ApprovalCompleted::class, function (ApprovalCompleted $event) {
 ```
 
 String listeners (`'approval.completed'`, `'approval.*'`) never fire in 2.x, and neither does a listener on the
-abstract `ApprovalEvent`; to catch all four pass `array_values(ApprovalEvent::TYPES)`.
+abstract `ApprovalEvent`; to catch the 2.0 four pass `array_values(ApprovalEvent::TYPES)`, for all of them
+`ApprovalEvent::allTypes()` (2.1). Set `approval-flow.events.sync` to true to dispatch them in-process right after
+the commit instead of waiting for `approval:process-outbox` (the outbox row stays as the retry path).
 
 Alternative without the outbox delay: the state driver writes `approved` / `cancelled` (and `rejected`, only
 when the workflow's `rejection_target` is `draft`, the default) to `status_txt` synchronously inside the approval transaction, so a model observer on that column change
 works too (laravel-inventory's `DocumentApprovalObserver` does this). Keep it idempotent the same way.
 
 Other events: `ApprovalSubmitted`, `ApprovalStepAdvanced`, `ApprovalNeedsAttention` (no eligible
-approver; set `fallback_approver`). Rejection is visible in `status_txt` (written by the state driver);
-there is no rejected outbox event.
+approver; set `fallback_approver`), and in 2.1 `ApprovalRejected`, `ApprovalReturned`, `ApprovalResubmitted`
+(also `stepId`, `stepKey`, `actorType`, `actorId`, `reason`, `checklist`, `requesterType`, `requesterId`;
+`$event->instance()`, `$event->subject()`).
+
+## Registration-style workflows (2.1)
+
+Generated modules (`esol-make-module`) set all of this up; by hand:
+
+- Step `options` (admin `POST /workflows` validates them): `key`, `label`, `permission` (3-segment, needed on top of
+  the task assignment), `checklist` (`[{key, label, required}]`), `allow_return`, `reason_required_on_reject`,
+  `reason_required_on_return`, `resubmit_to` (`returned_step` | `first_step`), `max_resubmits`.
+- Actions: `POST api/approval/{instanceId}/approve|reject|return` with `task_id`, `reason` (alias of `comment`; 422
+  when the step requires it) and `checklist: {key: {valid: bool, note?: string}}` (approve needs every required item
+  valid); the requester calls `POST api/approval/{instanceId}/resubmit`. Engine: `returnForRevision($taskId, $reason,
+  $checklist)`, `resubmit($instanceId)`. A returned request writes `returned_status` (`returned`) to the status column.
+  Limit `resubmit.max` (5). Codes `APPROVAL_RETURN_NOT_ALLOWED`, `APPROVAL_RESUBMIT_LIMIT`, `APPROVAL_NOT_RETURNED`.
+- Approvers: resolvers `permission` (holders of the step permission in the request's tenant) and
+  `requester_superior` (`ESolution\ApprovalFlow\ApprovalFlow::resolveSuperiorUsing(fn (string $requesterId, ?Model
+  $subject, ApprovalContext $ctx) => $userIdOrUsers)` in a service provider). Approvers of another tenant get no task.
+- Timeline: `GET api/approval/subjects/{type}/{id}` (`type` = `approvable_types` key): steps, approvers, actions with
+  checklist, `allowed_actions` and the caller's `task_id`; requester, approvers or `Approval.Requests.View`; another
+  tenant 404.
 
 ## Testing
 
@@ -155,6 +177,8 @@ there is no rejected outbox event.
   tenant user; grant abilities with Role/Permission rows or `Gate::before`.
 - Assert `ApprovalInstance` / `ApprovalTask` rows and `ApprovalOutbox` entries; or run
   `$this->artisan('approval:process-outbox')` under `Event::fake([ApprovalCompleted::class])`.
+- 2.1: `ESolution\ApprovalFlow\Testing\ApprovalFake::fake()` → `assertSubmitted($subject)`, `assertCompleted()`,
+  `assertRejected()`, `assertReturned()`, `assertResubmitted()`, `taskFor($subject, $userId)`.
 - Response shape: with `ELGIBOR_RESPONSE_ENVELOPE=true` the approval routes answer `{status, message, data, errors}`;
   assert the shape the app uses.
 
