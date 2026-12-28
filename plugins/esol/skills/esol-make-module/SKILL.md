@@ -27,8 +27,7 @@ grep -n default_status_field config/approval-flow.php    # must be 'approval_sta
 
 Needed: `elgibor-solution/laravel-module-kit` ^1.0 (require-dev), laravel-support ^1.3, laravel-authentication ^3.2,
 plus e-solution/laravel-approval-flow ^2.1 (workflow), laravel-attachments ^1.0 (attachments), whatsapp-meta /
-email ^3.1 (those channels). laravel-starter has all of them. module-kit is not on Packagist yet: install it with a
-VCS repository entry (copy `repositories.module-kit` from laravel-starter's `composer.json`), then
+email ^3.1 (those channels). laravel-starter has all of them. Install module-kit with
 `composer require --dev elgibor-solution/laravel-module-kit:^1.0`. The command itself refuses a spec whose packages
 are missing and names them.
 
