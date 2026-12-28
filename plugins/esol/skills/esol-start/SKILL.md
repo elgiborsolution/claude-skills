@@ -47,7 +47,7 @@ Building blocks of 2026-12-27: laravel-support 1.2 (`Sequence`), authentication 
 Module generator of 2026-12-28: approval-flow 2.1 (checklist, return/resubmit, timeline), laravel-support 1.3
 (`HasLifecycle`, `IndonesianRegionCode`), authentication 3.2 (`UserProvisioner`, activation codes), form-builder
 3.0.1 (API Builder `permission` enforced) and laravel-module-kit 1.0 (`esol:make-module`, dev only; frontend
-`@elgiborsolution/ui` 0.5.0 schematic, publishing).
+`@elgiborsolution/ui` 0.5.0 schematic).
 
 | Need | Repo | Composer name |
 |---|---|---|

@@ -8,7 +8,7 @@ targets the package majors released 2026-12-26 (PHP ^8.3, Laravel 12/13) plus th
 laravel-support 1.2 `Sequence`, authentication 3.1 menus, laravel-attachments 1.0, laravel-documents 1.0, and the
 whatsapp-meta / email 3.1 notification channels, and the module generator of 2026-12-28: laravel-module-kit 1.0
 (`esol:make-module`), approval-flow 2.1, laravel-support 1.3, authentication 3.2, form-builder 3.0.1 and the
-`@elgiborsolution/ui` 0.5.0 schematic (publishing). See [CHANGELOG.md](CHANGELOG.md).
+`@elgiborsolution/ui` 0.5.0 schematic. See [CHANGELOG.md](CHANGELOG.md).
 
 Marketplace `elgiborsolution`, one plugin `esol`:
 

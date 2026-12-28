@@ -7,7 +7,7 @@ versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
 Skills use the module generator released 2026-12-28: laravel-module-kit 1.0.0 (dev dependency, not on Packagist
 yet: VCS repository), e-solution/laravel-approval-flow 2.1.0, laravel-support 1.3.0, authentication v3.2.0 and
-form-builder 3.0.1. The frontend schematic of `@elgiborsolution/ui` 0.5.0 is referenced as publishing.
+form-builder 3.0.1, and the frontend schematic of `@elgiborsolution/ui` 0.5.0.
 
 ### Added
 - esol-make-module: client request (often Indonesian) → interview for gaps → `modules/<name>.yaml` against

@@ -10,9 +10,6 @@ approval-flow 2.1.0, laravel-support 1.3.0, authentication v3.2.0, form-builder 
 Checked against the tagged sources.
 
 Pending:
-- `@elgiborsolution/ui` 0.5.0 (`ng generate @elgiborsolution/ui:module`, GitLab MR !4) is not on npm yet. The
-  skills call it "publishing" and tell the agent to skip the frontend step until it is. After it is published:
-  verify the schematic options against the published package and drop the caveat.
 - laravel-module-kit is not on Packagist yet (VCS repository). After it is submitted: drop the VCS instructions in
   esol-make-module and packages.md.
 
