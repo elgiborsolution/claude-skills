@@ -3,6 +3,12 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.7.1] - 2026-12-28
+
+### Changed
+- laravel-module-kit 1.0.0 is on Packagist: esol-make-module and packages.md install it with a plain
+  `composer require --dev elgibor-solution/laravel-module-kit:^1.0` (no VCS repository entry).
+
 ## [0.7.0] - 2026-12-28
 
 Skills use the module generator released 2026-12-28: laravel-module-kit 1.0.0 (dev dependency, not on Packagist

@@ -170,7 +170,7 @@ provider host or hand-roll signatures where a fake exists.
   ability (403, 401 without a user), checked before any hook or query, on every path that reaches the config. Use
   3-segment names. Run `migrate` (index on `api_permissions.api_config_id`).
 
-## laravel-module-kit — `elgibor-solution/laravel-module-kit` ^1.0 (require-dev; VCS repository until on Packagist)
+## laravel-module-kit — `elgibor-solution/laravel-module-kit` ^1.0 (require-dev)
 - `php artisan esol:make-module {spec} {--dry-run} {--force}`: a YAML module spec
   (`resources/module-spec.schema.json`, version 1) → migration, model, factory, FormRequests, controller, resource,
   policy, routes, config (permissions + menu), lifecycle, notifications, approval listener, workflow seeder, feature
