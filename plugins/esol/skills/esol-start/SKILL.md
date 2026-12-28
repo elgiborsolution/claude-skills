@@ -1,6 +1,6 @@
 ---
 name: esol-start
-description: Orient in a Laravel app that uses elgiborsolution / elgibor-solution / e-solution packages (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-form-builder, laravel-report-builder, laravel-payment-bni/bri/bca, laravel-whatsapp-meta, laravel-email, laravel-chatwoot, laravel-botpress, laravel-delivery-gosend, laravel-2fa, laravel-database-encryption, laravel-loki-logging, laravel-attachments, laravel-documents). Use at the start of any task in such an app, when choosing which package covers a need (journals, stock, approvals, VA/QRIS, WhatsApp, email, roles/permissions, menus, document numbers, file uploads, invoice/receipt PDFs, notifications), before writing code against a package API, or after installing a package (permission sync).
+description: Orient in a Laravel app that uses elgiborsolution / elgibor-solution / e-solution packages (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-form-builder, laravel-report-builder, laravel-payment-bni/bri/bca, laravel-whatsapp-meta, laravel-email, laravel-chatwoot, laravel-botpress, laravel-delivery-gosend, laravel-2fa, laravel-database-encryption, laravel-loki-logging, laravel-attachments, laravel-documents, laravel-module-kit). Use at the start of any task in such an app, when choosing which package covers a need (journals, stock, approvals, VA/QRIS, WhatsApp, email, roles/permissions, menus, document numbers, file uploads, invoice/receipt PDFs, notifications, status lifecycles, user provisioning, generating a module from a spec), before writing code against a package API, or after installing a package (permission sync).
 ---
 
 # Start here: apps on the elgiborsolution packages
@@ -15,8 +15,8 @@ ls vendor/elgibor-solution vendor/e-solution 2>/dev/null
 ## 2. Read the package's own docs before coding
 
 Every package ships `AGENTS.md` (install, public API, routes + abilities, config, permissions,
-events, testing, invariants) and `llms.txt` (laravel-support, laravel-attachments and laravel-documents: read
-`README.md`, their installed copy has no AGENTS.md). Read the copy that matches the **installed** version:
+events, testing, invariants) and `llms.txt` (laravel-support, laravel-attachments, laravel-documents and
+laravel-module-kit: read `README.md`, their installed copy has no AGENTS.md). Read the copy that matches the **installed** version:
 
 ```bash
 cat vendor/<composer-name>/AGENTS.md      # e.g. vendor/elgibor-solution/laravel-accounting/AGENTS.md
@@ -44,11 +44,18 @@ Current majors (2026-12-26): every package requires PHP ^8.3, Laravel 12 or 13 a
 `elgibor-solution/laravel-support` ^1.1 (shared envelope, tenancy, payments and legacy-config contracts).
 Building blocks of 2026-12-27: laravel-support 1.2 (`Sequence`), authentication 3.1 (menu), laravel-attachments
 1.0, laravel-documents 1.0, whatsapp-meta / email 3.1 (notification channels), inventory 4.5 (auto-numbering).
+Module generator of 2026-12-28: approval-flow 2.1 (checklist, return/resubmit, timeline), laravel-support 1.3
+(`HasLifecycle`, `IndonesianRegionCode`), authentication 3.2 (`UserProvisioner`, activation codes), form-builder
+3.0.1 (API Builder `permission` enforced) and laravel-module-kit 1.0 (`esol:make-module`, dev only; frontend
+`@elgiborsolution/ui` 0.5.0 schematic, publishing).
 
 | Need | Repo | Composer name |
 |---|---|---|
 | Login (Passport), roles, `Module.Resource.Action` permissions, menus (`/api/me/menu`) | laravel-auth | `elgibor-solution/laravel-authentication` |
+| **A whole module from a YAML spec** (form, list, approval, lifecycle, account creation, tests) | laravel-module-kit | `elgibor-solution/laravel-module-kit` (dev, `esol:make-module`) |
 | Document numbers (`INV/{YEAR}/{MONTH}/{SEQ:4}`, gapless, per tenant) | laravel-support | `elgibor-solution/laravel-support` (`Sequence`) |
+| Status lifecycle (active / idle / resigned, permission + reason + history) | laravel-support | `elgibor-solution/laravel-support` (`HasLifecycle`, ^1.3) |
+| Create a login for a domain record + activation code | laravel-auth | `elgibor-solution/laravel-authentication` (`UserProvisioner`, ^3.2) |
 | File uploads / attachments (private, tenant-scoped, signed downloads, S3 presign) | laravel-attachments | `elgibor-solution/laravel-attachments` |
 | Invoice / receipt / quotation / delivery note / PO print (PDF, thermal ESC/POS) | laravel-documents | `elgibor-solution/laravel-documents` |
 | Second factor (TOTP, email/SMS/WA codes) | laravel-2fa | `elgibor-solution/laravel-2fa` |
@@ -155,11 +162,14 @@ lists (it links the package `UPGRADE.md`); never catch or silence it.
 11. **Never hand-roll a building block.** Document numbers: `Sequence::next()` in the saving transaction (never
    `max()+1`). Uploads: laravel-attachments (never the `public` disk; app Gate `attachments.view`). Invoice/receipt
    print: laravel-documents. Menu: auth `menu` config + `sync-menu`. WhatsApp/email to people: queued Laravel
-   Notifications on `whatsapp` / `esolution-email`. Details: `esol-new-module` → building-blocks.md.
+   Notifications on `whatsapp` / `esolution-email`. Status lifecycle: `HasLifecycle` (support ^1.3), never a
+   hand-written status switch. A login for a domain record: `UserProvisioner` (auth ^3.2). Details: `esol-new-module`
+   → building-blocks.md.
 
 ## 6. Next skill
 
-- New CRUD/business module → `esol-new-module`
+- New CRUD / registration / approval module → `esol-make-module` first (spec → `esol:make-module`); hand-written
+  modules and what the generator does not cover → `esol-new-module`
 - Bank VA / QRIS → `esol-add-payment`
 - Stock documents → `esol-inventory-flow`
 - Reviewing a diff → `esol-review`

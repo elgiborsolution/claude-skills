@@ -3,16 +3,19 @@
 A Claude Code plugin marketplace for Laravel apps built on the elgiborsolution packages
 (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-payment-bni/bri/bca,
 laravel-form-builder, laravel-report-builder, laravel-whatsapp-meta, laravel-email, laravel-attachments,
-laravel-documents, and the others). It helps developers and AI agents work faster and ship fewer bugs. Version 0.6.1
+laravel-documents, and the others). It helps developers and AI agents work faster and ship fewer bugs. Version 0.7.0
 targets the package majors released 2026-12-26 (PHP ^8.3, Laravel 12/13) plus the building blocks of 2026-12-27:
 laravel-support 1.2 `Sequence`, authentication 3.1 menus, laravel-attachments 1.0, laravel-documents 1.0, and the
-whatsapp-meta / email 3.1 notification channels. See [CHANGELOG.md](CHANGELOG.md).
+whatsapp-meta / email 3.1 notification channels, and the module generator of 2026-12-28: laravel-module-kit 1.0
+(`esol:make-module`), approval-flow 2.1, laravel-support 1.3, authentication 3.2, form-builder 3.0.1 and the
+`@elgiborsolution/ui` 0.5.0 schematic (publishing). See [CHANGELOG.md](CHANGELOG.md).
 
 Marketplace `elgiborsolution`, one plugin `esol`:
 
 | Skill | Use it to |
 |---|---|
 | `/esol:esol-start` | Find your way around an app: which package covers what, read the package's `AGENTS.md` first, sync permissions, core rules |
+| `/esol:esol-make-module` | Turn a client request (often Indonesian) into a module spec, validate it with `esol:make-module --dry-run`, generate backend + frontend, migrate, sync permissions/menu, seed the workflow, run the tests, report |
 | `/esol:esol-new-module` | Add a CRUD/business module: permissions + menu in config + sync, `can:` routes, `Sequence` numbers, attachments, document print, notifications, approval-flow, builders, feature tests |
 | `/esol:esol-add-payment` | Wire BNI/BRI/BCA VA or QRIS: `<bank>:install`, env, callbacks, one `PaymentReceived` listener, the app's own journal keyed on `idempotencyKey()`, tests |
 | `/esol:esol-inventory-flow` | Inventory documents: create → approve → post, accounting bridge, reversal, `inventory:accounting:sync` |
