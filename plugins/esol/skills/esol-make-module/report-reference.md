@@ -85,7 +85,7 @@ Exists filter values: `1` / `0` / `all` (1.2; skips the filter and its default);
 Generation fails when: `search` is not on a source or `latest` string-like column; `filter` is not on a source column;
 `sort` is on a formula, text or lookup column; an aggregate has a non-numeric `type` or a `count` has a `column`; a
 `sum_as` name clashes with a column (it adds a listed row column); a formula with `total` reads a `sum_as` column;
-`scope.self.unless_permission` is `View` or `Export`; a column name is reserved
+`scope.self.unless_permission` is `View` or `Export`.
 A relation's own `where` applies to every aggregate, pivot, `latest`, detail and filter. The kit and the Angular schematic
 refuse column/filter names `id pivot children period from to range page per_page search sort filter format`.
 Not covered: reference/side panels, "last recalculated" timestamps, fallback tables, row-number or month columns,
