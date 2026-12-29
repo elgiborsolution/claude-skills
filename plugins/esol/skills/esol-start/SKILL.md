@@ -46,13 +46,14 @@ Building blocks of 2026-12-27: laravel-support 1.2 (`Sequence`), authentication 
 1.0, laravel-documents 1.0, whatsapp-meta / email 3.1 (notification channels), inventory 4.5 (auto-numbering).
 Module generator of 2026-12-28: approval-flow 2.1 (checklist, return/resubmit, timeline), laravel-support 1.3
 (`HasLifecycle`, `IndonesianRegionCode`), authentication 3.2 (`UserProvisioner`, activation codes), form-builder
-3.0.1 (API Builder `permission` enforced) and laravel-module-kit 1.0 (`esol:make-module`, dev only; frontend
-`@elgiborsolution/ui` 0.5.0 schematic).
+3.0.1 (API Builder `permission` enforced) and laravel-module-kit 1.0 (`esol:make-module`, dev only). Report
+generator of 2026-12-28: laravel-module-kit 1.2 (`kind: report`) and the `@elgiborsolution/ui` 0.7 schematic.
 
 | Need | Repo | Composer name |
 |---|---|---|
 | Login (Passport), roles, `Module.Resource.Action` permissions, menus (`/api/me/menu`) | laravel-auth | `elgibor-solution/laravel-authentication` |
 | **A whole module from a YAML spec** (form, list, approval, lifecycle, account creation, tests) | laravel-module-kit | `elgibor-solution/laravel-module-kit` (dev, `esol:make-module`) |
+| **A read-only report from a YAML spec** (monthly summary per record, aggregates, formulas, pivot, detail, CSV) | laravel-module-kit | `elgibor-solution/laravel-module-kit` ^1.2 (`kind: report`) |
 | Document numbers (`INV/{YEAR}/{MONTH}/{SEQ:4}`, gapless, per tenant) | laravel-support | `elgibor-solution/laravel-support` (`Sequence`) |
 | Status lifecycle (active / idle / resigned, permission + reason + history) | laravel-support | `elgibor-solution/laravel-support` (`HasLifecycle`, ^1.3) |
 | Create a login for a domain record + activation code | laravel-auth | `elgibor-solution/laravel-authentication` (`UserProvisioner`, ^3.2) |

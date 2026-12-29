@@ -3,6 +3,23 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.8.0] - 2026-12-29
+
+Skills use laravel-module-kit 1.2.0 and `@elgiborsolution/ui` 0.7.0.
+
+### Added
+- esol-make-module section 8 and `report-reference.md`: read-only report modules from a `kind: report` spec
+  (period, `scope.where` / `scope.self` + `ViewAll`, plain / latest / aggregate / formula / lookup columns, formula
+  grammar, exists filters with `all`, pivot with `type`, detail with typed columns and children, CSV, `filter[id]`),
+  the generation errors, the HTTP contract, the generated report page and embedding with `fixedFilters`.
+- esol-start: a catalog row for report specs; packages.md: the `kind: report` entry.
+
+### Changed
+- Install lines: laravel-module-kit ^1.2, `@elgiborsolution/ui` ^0.7.0; crud specs accept `version` 1, 1.1 or 1.2.
+- esol-make-module: the generated Angular specs need Jest (setup steps inline; source: `docs/modules.md` of the ui repo).
+- esol-new-module: screen reports over existing tables go to `kind: report`; laravel-report-builder stays for
+  scheduled / emailed / user-configured reports and xlsx/PDF.
+
 ## [0.7.1] - 2026-12-28
 
 ### Changed
