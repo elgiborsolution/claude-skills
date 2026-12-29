@@ -32,7 +32,7 @@ module: Sales                # permission Module segment
 resource: SummaryBkSalesmen  # names files/config/routes (the model often has its own CRUD module)
 model: Sales                 # existing source model, one report row per source row
 label: { singular: Summary BK Salesman, plural: Summary BK Salesman }
-tenant: false                # default true: source table needs tenant_id, scoped through TenantResolver
+tenant: false                # central table here; omit (default true) for tenant tables, else rows of every tenant leak
 period: { type: month, required: true, default: current }      # month: ?period=YYYY-MM; date_range: ?from=&to= (max_days 366)
 scope:
   where:                     # every value bound; period_start / period_end with offsets (period_end+15d, period_start-1m)
@@ -84,9 +84,10 @@ strings (raw DB value) or, in 1.2, `{name, label, type}` with `type` `string|num
 Exists filter values: `1` / `0` / `all` (1.2; skips the filter and its default); absent = `default`.
 Generation fails when: `search` is not on a source or `latest` string-like column; `filter` is not on a source column;
 `sort` is on a formula, text or lookup column; an aggregate has a non-numeric `type` or a `count` has a `column`; a
-`sum_as` name clashes with a column (it adds a listed row column); a formula with `total` reads a `sum_as` column.
-A relation's own `where` applies to every aggregate, pivot, `latest`, detail and filter. The Angular schematic also
-refuses column/filter names `id pivot children period from to range page per_page search sort filter format`.
+`sum_as` name clashes with a column (it adds a listed row column); a formula with `total` reads a `sum_as` column;
+`scope.self.unless_permission` is `View` or `Export`; a column name is reserved
+A relation's own `where` applies to every aggregate, pivot, `latest`, detail and filter. The kit and the Angular schematic
+refuse column/filter names `id pivot children period from to range page per_page search sort filter format`.
 Not covered: reference/side panels, "last recalculated" timestamps, fallback tables, row-number or month columns,
 values the source tables don't hold (compute them in the app first, then report on them), xlsx/PDF.
 

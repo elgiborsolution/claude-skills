@@ -114,7 +114,13 @@ npx ng build                                        # then the workspace's test 
 Options: `--prefix` (selector prefix, default `app`), `--sharedPath` (shared `module-kit.ts` helpers), `--force`.
 It writes the list (tab per status), form, detail (attachments, approval panel, lifecycle actions), API service,
 routes with permission guards and Jest specs (with `jest-axe`). `ng new` gives Karma (Angular 18) or Vitest (21+):
-set up Jest first as in `node_modules/@elgiborsolution/ui/docs/modules.md` ("Set up Jest"; the package README links it).
+set up Jest first (steps: "Set up Jest" in `docs/modules.md` of the ui source repo, gitlab
+e-solution/packages/ui-component; not shipped in the npm package): Angular 18 `jest@29.7.0 jest-preset-angular@14.6.2
+jest-environment-jsdom@29.7.0 jest-axe@9.0.0`, Angular 22 `jest@30.4.2 jest-preset-angular@18.0.0
+jest-environment-jsdom@30.4.1 jest-axe@11.0.0` (+ `@types/jest`, `@types/jest-axe`); `jest.config.js` with preset
+`jest-preset-angular` and `transformIgnorePatterns: ['node_modules/(?!.*\\.mjs$)']`; `setup-jest.ts` calling
+`setupZoneTestEnv()` (18) or `setupZonelessTestEnv()` (22) and `expect.extend(toHaveNoViolations)`;
+`tsconfig.spec.json` `types: ["jest"]`, `esModuleInterop: true`; `"test": "jest"`, remove the `test` target.
 
 ## 6. What the generator does not cover, and where it goes
 
@@ -158,7 +164,8 @@ policy are not touched. Key reference, rules and HTTP contract: [report-referenc
    source and related models have factories (the generated test needs them).
 2. **Interview for the gaps**: the source table (one row per what?), the period (month or date range), which rows
    count (`scope.where`, OR groups, resigned-after-period rules), who sees all rows vs only their own (`scope.self` +
-   `ViewAll`), each column's source table and period column, formulas (check how the old screen averages or rounds:
+   `ViewAll`), tenancy (source table has `tenant_id`? keep the default `tenant: true`; `false`
+   only for central/shared tables, else every tenant's rows leak to anyone with `View`), each column's source table and period column, formulas (check how the old screen averages or rounds:
    `mean_nonzero` may not match), pivot groups (lookup table + where), the detail drill-down, export, menu.
    Say up front what is not covered (reference panels, "last recalculated" times, row-number/month columns, values
    the tables don't hold).

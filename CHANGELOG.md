@@ -16,7 +16,7 @@ Skills use laravel-module-kit 1.2.0 and `@elgiborsolution/ui` 0.7.0.
 
 ### Changed
 - Install lines: laravel-module-kit ^1.2, `@elgiborsolution/ui` ^0.7.0; crud specs accept `version` 1, 1.1 or 1.2.
-- esol-make-module: the generated Angular specs need Jest (setup steps in the ui package's `docs/modules.md`).
+- esol-make-module: the generated Angular specs need Jest (setup steps inline; source: `docs/modules.md` of the ui repo).
 - esol-new-module: screen reports over existing tables go to `kind: report`; laravel-report-builder stays for
   scheduled / emailed / user-configured reports and xlsx/PDF.
 
