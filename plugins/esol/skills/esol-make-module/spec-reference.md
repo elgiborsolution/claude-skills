@@ -1,4 +1,4 @@
-# Module spec v1 cheat sheet (laravel-module-kit 1.0)
+# Module spec cheat sheet (laravel-module-kit 1.2, `kind: crud`)
 
 Authoritative: `vendor/elgibor-solution/laravel-module-kit/resources/module-spec.schema.json` and the kit README
 "Spec format". This page summarises it; when they disagree, the installed schema wins.
@@ -7,7 +7,7 @@ Authoritative: `vendor/elgibor-solution/laravel-module-kit/resources/module-spec
 
 | Key | Required | Notes |
 |---|---|---|
-| `version` | yes | `1` |
+| `version` | yes | `1`, `1.1` or `1.2` (same crud output). Reports (`kind: report`): [report-reference.md](report-reference.md) |
 | `module`, `resource`, `model` | yes | StudlyCase. `resource` plural. Permissions `Module.Resource.Action` |
 | `table` | yes | snake_case. Framework/package tables (`users`, `roles`, `approval_*`, ...) are refused |
 | `label` | yes | `{ singular, plural }` |

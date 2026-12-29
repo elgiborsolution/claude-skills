@@ -170,12 +170,15 @@ provider host or hand-roll signatures where a fake exists.
   ability (403, 401 without a user), checked before any hook or query, on every path that reaches the config. Use
   3-segment names. Run `migrate` (index on `api_permissions.api_config_id`).
 
-## laravel-module-kit — `elgibor-solution/laravel-module-kit` ^1.0 (require-dev)
+## laravel-module-kit — `elgibor-solution/laravel-module-kit` ^1.2 (require-dev)
 - `php artisan esol:make-module {spec} {--dry-run} {--force}`: a YAML module spec
-  (`resources/module-spec.schema.json`, version 1) → migration, model, factory, FormRequests, controller, resource,
+  (`resources/module-spec.schema.json`, version 1/1.1/1.2) → migration, model, factory, FormRequests, controller, resource,
   policy, routes, config (permissions + menu), lifecycle, notifications, approval listener, workflow seeder, feature
   tests, OpenAPI fragment. Config `module-kit.{namespace,paths.*,user_model,test_case}`. Needs support ^1.3, auth ^3.2,
   approval-flow ^2.1 (workflow, `default_status_field` = `approval_status`). See the `esol-make-module` skill.
+- `kind: report` (1.1/1.2): read-only report over an existing model (period, `scope.where`/`scope.self`, latest /
+  aggregate / formula / lookup columns, exists filters, pivot, detail, CSV): requests, controller, Gate-ability policy,
+  routes, config, test, OpenAPI; no migration. Frontend: `@elgiborsolution/ui` ^0.7 schematic, same command.
 
 ## laravel-report-builder — `elgibor-solution/laravel-report-builder` ^3.0
 - Namespace `ElgiborSolution\AdvancedReports`, config key `advanced-reports`. Migrations: auto. Routes
