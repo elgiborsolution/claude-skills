@@ -1,14 +1,16 @@
 ---
 name: esol-accounting
-description: Work with elgibor-solution/laravel-accounting ^5.0 in a Laravel app - install and accounting:doctor, chart of accounts template (SAK, dagang/jasa/manufaktur, PT/CV/UD/koperasi), account roles instead of account codes, posting business events with journalByMapping service templates, Indonesian tax (PPN 12% DPP nilai lain 11/12, PPnBM, PPh 21/22/23/4(2)/26, faktur and bupot data, PPN netting, masa reports), SAK statements, month and year closing per entity, opening balances, importing an existing ledger, dual-write and cut-over, upgrading 4.x to 5.0, Accounting::fake tests. Use when code posts or reads journals or tax, sets up or maps accounts, or the request mentions jurnal, buku besar, neraca, neraca saldo, laba rugi, arus kas, PPN, PPh, faktur pajak, bukti potong, tutup buku, saldo awal, pemetaan akun, bagan akun, or pindah dari sistem akuntansi lama.
+description: Work with elgibor-solution/laravel-accounting ^5.1 in a Laravel app - install and accounting:doctor, SAK CoA template, account roles instead of account codes, posting business events with journalByMapping service templates, Indonesian tax (PPN 12% DPP nilai lain 11/12, PPnBM, PPh 21/22/23/4(2)/26, faktur/bupot data, masa reports), SAK statements, month and year closing per entity, opening balances, importing an existing ledger, dual-write and cut-over, 5.1 fixed assets, AR/AP aging, bank reconciliation, budgets, FX, Coretax/XLSX/PDF exports, upgrades, Accounting::fake tests. Use when code posts or reads journals or tax, sets up or maps accounts, or the request mentions jurnal, buku besar, neraca, neraca saldo, laba rugi, arus kas, PPN, PPh, faktur pajak, bukti potong, tutup buku, saldo awal, pemetaan akun, bagan akun, pindah dari sistem akuntansi lama, aset tetap, penyusutan, umur piutang, rekonsiliasi bank, anggaran, selisih kurs, e-Faktur, e-Bupot, or Coretax.
 ---
 
-# laravel-accounting 5.0
+# laravel-accounting 5.1
 
 Source of truth: the installed `vendor/elgibor-solution/laravel-accounting/` (`AGENTS.md` = full API, `README.md`,
-`UPGRADE.md`, `docs/coa.md` roles + service lines, `docs/tax.md`, `docs/adoption.md`, `docs/openapi.json`). Check
-`composer show elgibor-solution/laravel-accounting`: on 4.x follow its own docs or upgrade (section 9). Grep before
-using any class, method, key or command here. Tax templates, report list, adoption detail: [reference.md](reference.md).
+`UPGRADE.md`, `docs/coa.md` roles + service lines, `docs/tax.md`, `docs/adoption.md`, `docs/openapi.json`; 5.1:
+`docs/fixed-assets.md`, `docs/subledger.md`, `docs/bank-reconciliation.md`, `docs/budgets.md`, `docs/fx.md`,
+`docs/coretax.md`, `docs/exports.md`). Check
+`composer show elgibor-solution/laravel-accounting`: on 4.x follow its own docs or upgrade (section 9); on 5.0 the 5.1 modules (section 12) do not exist. Grep before
+using any class, method, key or command here. Tax templates, report list, adoption detail, 5.1 module APIs: [reference.md](reference.md).
 
 Requires PHP ^8.3 + `ext-bcmath`, Laravel 12/13, laravel-support ^1.1. A Laravel 11 app (Financia) upgrades Laravel
 first.
@@ -16,19 +18,21 @@ first.
 ## 1. Install and check
 
 ```bash
-composer require elgibor-solution/laravel-accounting:^5.0
+composer require elgibor-solution/laravel-accounting:^5.1
 php artisan accounting:install --industry=dagang --entity=pt --tier=sak_ep --tenancy=connection --no-interaction
 php artisan accounting:doctor            # exit 1 = errors; --json --tenant= --deep
 ```
 
 - `accounting:install` is idempotent: config, migrate, seed the CoA template + roles + services + tax codes, sync
-  permissions (laravel-authentication), run the doctor; returns its exit code. No separate `db:seed`. Column tenancy
+  permissions (laravel-authentication), backfill AR/AP open items (up to `accounting.subledger.install_backfill_limit`
+  journals, default 5000; `--skip-backfill`; bigger ledgers: `accounting:open-items:backfill` off-hours), run the
+  doctor; returns its exit code. No separate `db:seed`. Column tenancy
   seeds per `--tenant=`; stancl `--tenants`.
 - Template: industry `dagang` | `jasa` | `manufaktur`, entity `pt` | `cv` | `ud` | `koperasi`, tier `sak_indonesia` |
   `sak_ep` | `sak_emkm`, `--locale=id|en`. Later: `accounting:coa:seed [--sync]`.
 - Run `accounting:doctor` after any change to roles, services, config or migrations, and before saying an integration
   works. It checks schema, guards, permissions, tenancy, required roles, mapped accounts, `saldo_laba`, account
-  attributes, periods, balances, tax codes/services, closed years.
+  attributes, periods, balances, tax codes/services, closed years, `subledger_control` (5.1, warning).
 
 ## 2. Roles, not account codes
 
@@ -77,7 +81,11 @@ $journal = Accounting::journal()->journalByMapping([
   `post: false` = draft).
 - Line dimensions: `project_id`, `cost_center_id`, `counterparty_type` + `counterparty_id`, `currency_code`,
   `exchange_rate`, `amount_foreign`.
-- `source_type` must not be `YEAR_END_CLOSING`, `MANUAL_JOURNAL`, `OPENING_BALANCE`, `LEGACY_IMPORT` (reserved).
+- `source_type` must not be `YEAR_END_CLOSING`, `MANUAL_JOURNAL`, `OPENING_BALANCE`, `LEGACY_IMPORT`,
+  `FX_REVALUATION`, `FX_REVALUATION_REVERSAL` (reserved).
+- AR/AP (5.1): put the invoice number in `reference_no` and the customer/vendor in `counterparty_type` +
+  `counterparty_id` on the receivable/payable line; a payment with the same reference and counterparty settles the
+  open item automatically.
 - HTTP equivalent: `POST journals/mapped` (`Idempotency-Key` header; 201 created, 200 repeat).
 
 ## 4. Idempotency and transactions
@@ -118,7 +126,7 @@ Accounting::taxPosting()->attachDocument($taxLineId, $nomorFaktur, '2026-03-10')
 - Templates: `salesWithPpn`, `salesReturn`, `purchaseWithPpn` (+ `withholding`), `purchaseReturn`, `ppnNetting($masa)`,
   `vendorPaymentWithholding`, `customerPaymentWithholding`, `payroll`, `pph25Installment`, `currentIncomeTax`,
   `deferredTax`. Raw tax lines: `items[].tax_lines[]` on `journalByMapping()`.
-- Faktur (NSFP) and bupot numbers are issued by DJP/Coretax: store, never generate. No Coretax XML export in 5.0.
+- Faktur (NSFP) and bupot numbers are issued by DJP/Coretax: store, never generate. Coretax XML export: 5.1 (section 12).
 - `ppnNetting` / `currentIncomeTax` stale = 409 `TAX_NETTING_OUTDATED` (`posted`, `current`, `delta`): reverse, rerun.
 - Reports: `Accounting::taxReports()` (`ppnMasa`, `pphMasa`, `bupotRegister`, `fiscalReconciliation`, `calendar`).
 
@@ -139,7 +147,15 @@ roles -> `accounting:import-legacy` (history, resumable, verified) **or** `accou
 day -> dual-write business events for a full month, compare `statements/trial-balance` daily -> cut over. A 4.x
 package chart: `accounting:coa:migrate --map=... --dry-run`. Commands and flags: [reference.md](reference.md).
 
-## 9. Upgrading 4.x -> 5.0
+## 9. Upgrading 4.x -> 5.0 -> 5.1
+
+5.0 -> 5.1 (no PHP API break, `UPGRADE.md` "From 5.0 to 5.1", per tenant): `composer require ...:^5.1`; `migrate`;
+`accounting:install` (accounts 7110/7111, new roles, permissions, open-item backfill up to the limit, else
+`accounting:open-items:backfill`); a published `permissions` block needs the 5.1 keys (else those routes deny);
+multi-tenant: per-tenant taxpayer (`exports.tenants` or a bound `TaxExportDataProvider`); rename app source types
+`FX_REVALUATION*`. Optional `phpoffice/phpspreadsheet` + `dompdf/dompdf` for XLSX/PDF.
+
+4.x -> 5.0:
 
 `vendor/elgibor-solution/laravel-accounting/UPGRADE.md`: back up; MySQL guard privileges (or
 `ACCOUNTING_DATABASE_GUARDS=false`); `composer require ...:^5.0`; `migrate` (backfills `acc_daily_balances`);
@@ -168,9 +184,27 @@ Real DB: `use ESolution\LaravelAccounting\Testing\InteractsWithLedger;` (`instal
 `assertAccountBalance('persediaan', '2500000.00')`). Test the retry (same key twice = one journal) and a changed
 payload (409).
 
+## 12. 5.1 modules (details: [reference.md](reference.md))
+
+- **Aset tetap:** `Accounting::fixedAssets()` (categories, assets, commercial + fiscal PMK 72/2023 schedules);
+  monthly `php artisan accounting:depreciate --period=YYYY-MM [--dry-run]` (schedule it; idempotent per asset x
+  period); `dispose()`; Daftar Aset Tetap `register()`, Kartu Aset `card()`. The purchase journal is the app's.
+- **Umur piutang / utang:** `Accounting::subledger()->aging('receivable'|'payable', $asOf)`,
+  `statementOfAccount()`; manual settlement `Accounting::openItems()->allocate()`.
+- **Rekonsiliasi bank:** `Accounting::bankReconciliation()` `create` -> `importFile` (CSV profile) -> `autoMatch` /
+  `match` -> `adjust` -> `report` -> `close`. Never add reconciliation columns to `acc_journal_entry_details`.
+- **Anggaran:** `Accounting::budgets()` draft -> approved -> locked, new version after approval; `report($id, $period)`.
+- **Kurs / selisih kurs:** `Accounting::exchangeRates()->rateFor()` / `taxBase()` (kurs pajak KMK for tax);
+  month-end `php artisan accounting:fx-revalue --period=YYYY-MM`; realised via `Accounting::fx()->settlementLines()`.
+- **Coretax / XLSX / PDF:** `php artisan accounting:coretax:export efaktur|bppu|bp21|bpmp --masa=YYYY-MM`
+  (fail closed: one 422 listing every bad tax line); `?format=xlsx|pdf` on statements and tax reports. Taxpayer
+  identity comes from `Contracts\TaxExportDataProvider`; multi-tenant apps must set `exports.tenants` or bind their
+  own provider (the global `exports.taxpayer` is never used with tenancy on).
+
 ## Done when
 
 - [ ] No account codes / ids in app code; roles mapped; `accounting:doctor` exits 0.
 - [ ] Business events via services or `taxPosting()`, keyed, outside transactions; corrections by `reverse()`.
 - [ ] Tax via `tax()` / templates; faktur/bupot numbers stored, not generated.
 - [ ] Labels in SAK terms; tests with `Accounting::fake()` or `InteractsWithLedger`.
+- [ ] 5.1: open items backfilled (`subledger_control` clean); Coretax/XLSX/PDF exports have a per-tenant taxpayer.

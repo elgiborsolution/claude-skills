@@ -132,6 +132,13 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - Column tenancy: raw reads of package tables without `AccountingTenancy::scope()` (blocker).
 - User-visible labels with Hutang, Kewajiban, Laba Ditahan, Harga Pokok Penjualan, Aktiva (minor).
 - Setup changed (roles, services, accounting config, migrations) without `php artisan accounting:doctor` exiting 0.
+- 5.1: app-side depreciation, aging, bank-reconciliation, budget or Coretax XML code instead of `fixedAssets()`,
+  `subledger()`, `bankReconciliation()`, `budgets()`, `accounting:coretax:export` (major); reconciliation columns added
+  to `acc_journal_entry_details` (blocker: posted lines are immutable). Multi-tenant Coretax / XLSX / PDF export without
+  a per-tenant taxpayer (`exports.tenants` or a bound `TaxExportDataProvider`) (blocker: wrong NPWP). Upgrade to 5.1
+  without the open-item backfill (`accounting:open-items:backfill`, doctor `subledger_control`) or with a published
+  `permissions` block missing the 5.1 keys (major). App `source_type` `FX_REVALUATION*` (reserved). Foreign-currency
+  tax amounts not converted with `exchangeRates()->taxBase()` (kurs pajak KMK) (major).
 
 **Migrations**
 - A migration file that exists on `origin/main` (or in a released tag) was modified: `git diff --name-status
