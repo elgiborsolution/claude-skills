@@ -169,11 +169,14 @@ Use when a document needs sign-off before it takes effect. approval-flow ^2.1 ad
 
 ## 7. Posting to accounting (optional)
 
-Use `Accounting::journal()->journalByMapping([...])` with an existing `service_code` + `mapping_key`s
-(seeded catalog: `ESolution\LaravelAccounting\Enums\AccountingServiceCode`). Pass a stable
-`idempotency_key` (e.g. `"sales-order:{$order->id}:post"`) so a retry returns the same journal; call it
-outside your own `DB::transaction`, then store the journal id on your row under `lockForUpdate`
-(pattern in the `esol-add-payment` skill, step 5). Without a key it does not dedupe.
+laravel-accounting ^5 (details: skill `esol-accounting`). Use `Accounting::journal()->journalByMapping([...])` with
+an existing `service_code` + `mapping_key`s (seeded catalog: `ESolution\LaravelAccounting\Enums\AccountingServiceCode`;
+lines resolve accounts through roles), or `Accounting::taxPosting()` when PPN/PPh is involved. Never hard-code
+account codes or build `journalManual()` lines for a business event; a missing event = a new service. Pass a stable
+`idempotency_key` (e.g. `"sales-order:{$order->id}:post"`) and a deterministic payload (same key, other payload =
+409); call it outside your own `DB::transaction`, then store the journal id on your row under `lockForUpdate`
+(pattern in the `esol-add-payment` skill, step 5). Corrections: `reverse()`. Labels in SAK terms (Utang, Liabilitas,
+Saldo Laba, Beban Pokok Penjualan). Tests: `Accounting::fake()` + `assertJournalPosted()`.
 
 ## 8. Feature tests (required before PR)
 

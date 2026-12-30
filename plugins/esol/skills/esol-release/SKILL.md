@@ -37,8 +37,11 @@ add them to `LegacyConfig::assertAbsent()` (with the old default, so an untouche
 ### Upgrading        # when apps must do something (publish migrations, rename config)
 ```
 
-Newest section on top, date `YYYY-MM-DD`, one bullet per user-visible change, written for app developers.
+Newest section on top, date `YYYY-MM-DD`, one bullet per user-visible change, written for app developers. Rename an
+`## [Unreleased] - X.Y.Z` heading to `## [X.Y.Z] - YYYY-MM-DD` in the release PR, before tagging.
 Update README / `AGENTS.md` / `llms.txt` (and `docs/openapi.json`) for anything the release changes.
+laravel-accounting also keeps `docs/coa.md`, `docs/tax.md`, `docs/adoption.md`, `docs/services.md` and the
+`accounting:doctor` check table in README in step with `src/` (doctor checks: `DoctorService`).
 
 ## 3. CI green first
 
@@ -112,6 +115,9 @@ reference them); use a new tag instead. Packagist/VCS installs work without Page
 
 - Apps: bump the constraint, follow `UPGRADE.md`, run `php artisan <pkg>:install` (publishes new publish-only
   migrations and keeps existing files; bni, bri, chatwoot, botpress), fix any `LegacyConfigException` it reports,
-  run `php artisan authentication:sync-permissions` if permissions changed.
+  run `php artisan authentication:sync-permissions` if permissions changed. laravel-accounting: `php artisan
+  accounting:install --no-interaction` (idempotent: migrates, seeds missing rows, syncs permissions) and
+  `php artisan accounting:doctor` until it exits 0.
 - Update `elgiborsolution/.github` `CATALOG.md` (version) and `COMPATIBILITY.md` (constraints, upgrade path), and the
-  `esol` skills (`claude-skills`, bump the plugin version) when public API, config or events changed.
+  `esol` skills (`claude-skills`, bump the plugin version) when public API, config or events changed, plus the
+  cross-agent guide `knowledge-base/server/specs/elgiborsolution-packages-llm-guide.md`.

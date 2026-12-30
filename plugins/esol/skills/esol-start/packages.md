@@ -90,31 +90,44 @@ provider host or hand-roll signatures where a fake exists.
 - Senders are container bindings `2fa.sender.email|sms|whatsapp` (callable `(string $to, string $message, array $context)`).
 - Permissions: none. Events: none (writes `two_fa_logs`).
 
-## laravel-accounting — `elgibor-solution/laravel-accounting` ^4.0
-- Namespace `ESolution\LaravelAccounting`. Migrations: auto. `accounting:install`. Seed:
-  `php artisan db:seed --class="ESolution\LaravelAccounting\Database\Seeders\AccountingSeeder"`.
-- Facade `Facades\Accounting`: `journal()` (JournalService), `coa()`, `mapping()`, `closing()`, `report()`.
-- `JournalService::journalByMapping(array)` (keys `service_code`, `items[] {mapping_key, amount, account_id?, description?}`,
-  `trx_date?`, `source_type?`, `source_id?` (string ≤ 64), `reference_no?`, `description?`, `idempotency_key?`), `journalManual(array)`
-  (`details[] {account_id|account_code, type D/K, amount}`; stores `source_type = 'MANUAL_JOURNAL'`), `reverse($id, string $reason)`.
-- `journalByMapping()` dedupes only with `idempotency_key` (string|int ≤ 191, ≥ 3.2.0): a retry returns the first
-  journal. Call it outside your own transaction; inside one a concurrent duplicate may throw
-  `Exceptions\DuplicateJournalException` (409, retry later). Without a key it does not dedupe.
-- Permissions (config `accounting.permissions`, nested): `Accounting.Categories|Accounts|Services.{View,Create,Edit,Delete}`,
-  `Accounting.Journals.{View,Create,Reverse}`, `Accounting.Reports.View`, `Accounting.Periods.{CloseYear,ReopenYear}`.
-- Events: none. Command: `accounting:close-year {year} [--reopen] [--user=] [--tenant=]`.
+## laravel-accounting — `elgibor-solution/laravel-accounting` ^5.0 (major; skill `esol-accounting`)
+- Namespace `ESolution\LaravelAccounting`. Migrations: auto. `accounting:install [--industry= --entity= --tier=
+  --tenancy=connection|column --locale= --tenant= --tenants]` migrates, seeds the SAK CoA template + roles + services +
+  tax codes, syncs permissions and runs `accounting:doctor` (no separate `db:seed`). PHP ^8.3 + `ext-bcmath`.
+- Facade `Facades\Accounting`: `journal()`, `roles()`, `statements()`, `closing()`, `tax()`, `taxPosting()`,
+  `taxReports()`, `coa()`, `mapping()`, `service($code)`, `catalog()`, `report()` (4.x, deprecated), `fake()`.
+- **Roles, not codes:** `Accounting::roles()->resolveOrFail('kas')`; service lines carry `role_key`; app roles in
+  `accounting.roles.extra`; `GET/PUT account-roles/{role}`. Never hard-code account codes.
+- `JournalService::journalByMapping(array)` (keys `service_code`, `items[] {mapping_key, amount, account_id?, description?,
+  tax_lines?}`, `trx_date?`, `source_type?`, `source_id?` (string ≤ 64), `reference_no?`, `description?`, `idempotency_key?`,
+  `entity_id?`, `branch_id?`, line dimensions), `journalManual(array)` (`details[]`, `post`, `idempotency_key`),
+  `reverse($id, string $reason, $date = null, array $options = [])`. Reserved `source_type`: `YEAR_END_CLOSING`,
+  `MANUAL_JOURNAL`, `OPENING_BALANCE`, `LEGACY_IMPORT`.
+- Idempotency key + payload hash: same key and payload = first journal; same key, other payload = 409
+  `IDEMPOTENCY_KEY_REUSED`. Call outside your own transaction (else `Exceptions\DuplicateJournalException`, 409).
+- Tax: `tax()` calculator (PPN 12% x DPP Nilai Lain 11/12, PPh), `taxPosting()` templates (`salesWithPpn`,
+  `purchaseWithPpn`, `ppnNetting`, `payroll`, ...), `taxReports()`; faktur/bupot numbers stored, never generated.
+- Permissions: `Accounting.Categories|Accounts|Services.{View,Create,Edit,Delete}`,
+  `Accounting.Journals.{View,Create,Edit,Delete,Post,Reverse}`, `Accounting.OpeningBalances.Create`,
+  `Accounting.Reports.{View,Export}`, `Accounting.Roles.{View,Edit}`,
+  `Accounting.Periods.{View,Close,Reopen,PostSoftClosed,CloseYear,ReopenYear}`, `Accounting.AuditLogs.View`,
+  `Accounting.TaxCodes.{View,Create,Edit}`, `Accounting.TaxReports.{View,Export}`.
+- Events (after commit): `JournalPosted`, `JournalReversed`, `PeriodClosed`, `PeriodReopened`, `YearClosed`, `YearReopened`.
+- Commands (all `--tenant=`): `accounting:install`, `accounting:doctor`, `accounting:opening-balance`,
+  `accounting:import-legacy`, `accounting:coa:seed`, `accounting:coa:migrate`, `accounting:close-month`,
+  `accounting:close-year`, `accounting:rebuild-balances`.
 - Routes `accounting.routes` = `enabled` (`ACCOUNTING_ROUTES_ENABLED`), `prefix` `api/accounting`, `middleware`,
-  `authorize` (`ACCOUNTING_ROUTES_AUTHORIZE`); every route also under `{tenantId}/`. `docs/openapi.json` ships now.
-- Tenancy: a `{tenantId}` / `X-Tenant` names a stancl tenant (404 if unknown), authorized by the
-  `elgibor.tenant-access` Gate or the user's own tenant (403 otherwise); nothing named = central. Removed: `route`,
-  `tenancy` (Gate `accounting-tenant-access`, `require_gate`), env `ACCOUNTING_TENANCY_REQUIRE_GATE`, class
-  `AccountingPeriodLockedException` (use `PeriodLockedException`). `AccountingException` implements `ApiException`
-  (envelope `code`).
+  `authorize` (`ACCOUNTING_ROUTES_AUTHORIZE`); every route also under `{tenantId}/`; `statements/*`, `tax/reports/*`,
+  `journals/mapped`, `opening-balances`, `account-roles` are new in 5.0.
+- Tenancy: `accounting.tenancy.mode` `connection` (default, as 4.x) or `column` (`tenant_id` on every row, fail
+  closed). HTTP `{tenantId}` / `X-Tenant` → `elgibor.tenant-access` Gate. Removed in 4.0: `route`, `tenancy` Gate
+  `accounting-tenant-access`, env `ACCOUNTING_TENANCY_REQUIRE_GATE`. Removed in 5.0: config `cash_flow`.
+- Upgrade 4 → 5: `UPGRADE.md` (migrate, `accounting:coa:migrate --map=`, `accounting:install`, doctor).
 
 ## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.5 (minor)
 - Namespace `ESolution\Inventory`. Migrations: auto. `inventory:install`. No routes, no permissions (apps guard their
-  own endpoints with `Inventory.<Resource>.<Action>`). Bridges tested with accounting ^4 and approval-flow ^2
-  (optional packages, no composer constraint).
+  own endpoints with `Inventory.<Resource>.<Action>`). Released bridges tested with accounting ^4 and approval-flow ^2
+  (optional packages, no composer constraint); accounting 5.0 keeps the bridge contract (validate on staging).
 - Facade `Facades\Inventory`: `post(DocumentData)`, `transfer(TransferData)`, `reverse(ReversalRequest)`,
   `resumeApproved(int)`, `syncAccounting(int)`, reservations, stock card, valuation.
 - Events: `Events\DocumentPosted`, `Events\AccountingSyncFailed`, `Events\ReorderPointReached`.

@@ -132,11 +132,16 @@ Event::listen(ApprovalCompleted::class, function (ApprovalCompleted $event) {
         if (! $order || $order->status === 'posted') {
             return;                                   // at-least-once delivery: repeat = no-op
         }
-        // apply the approved effect, e.g. post stock / journal
+        // apply the approved effect, e.g. post stock
         $order->update(['status' => 'posted']);
     });
+    // journal AFTER the transaction, keyed (laravel-accounting: never inside a caller transaction):
+    // Accounting::journal()->journalByMapping([... 'idempotency_key' => "sales-order:{$event->approvableId}:post"]);
 });
 ```
+
+laravel-accounting has no approval-flow bridge: post the journal from this listener as above. Its own
+`Contracts\JournalApprovalGate` only keeps package journals as drafts; do not combine both for the same document.
 
 String listeners (`'approval.completed'`, `'approval.*'`) never fire in 2.x, and neither does a listener on the
 abstract `ApprovalEvent`; to catch the 2.0 four pass `array_values(ApprovalEvent::TYPES)`, for all of them

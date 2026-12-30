@@ -60,7 +60,7 @@ generator of 2026-12-28: laravel-module-kit 1.2 (`kind: report`) and the `@elgib
 | File uploads / attachments (private, tenant-scoped, signed downloads, S3 presign) | laravel-attachments | `elgibor-solution/laravel-attachments` |
 | Invoice / receipt / quotation / delivery note / PO print (PDF, thermal ESC/POS) | laravel-documents | `elgibor-solution/laravel-documents` |
 | Second factor (TOTP, email/SMS/WA codes) | laravel-2fa | `elgibor-solution/laravel-2fa` |
-| Chart of accounts, journals, closing, financial reports | laravel-accounting | `elgibor-solution/laravel-accounting` |
+| Chart of accounts (SAK template, account roles), journals, Indonesian tax (PPN/PPh, faktur/bupot data), statements, closing, saldo awal, legacy import | laravel-accounting | `elgibor-solution/laravel-accounting` ^5.0 (skill `esol-accounting`) |
 | Stock, costing, reservations, transfers, stock card | laravel-inventory | `elgibor-solution/laravel-inventory` |
 | Multi-step approvals (rules, workflows, delegation, SLA) | laravel-approval-flow | `e-solution/laravel-approval-flow` |
 | Config-driven data sources, generated CRUD APIs, forms, imports | laravel-form-builder | `elgibor-solution/laravel-form-builder` |
@@ -103,7 +103,8 @@ Install commands: `authentication:install`, `2fa:install`, `accounting:install`,
 `approval:install`, `datasources:install`, `advanced-reports:install`, `database-encryption:install`,
 `bni:install`, `bri:install`, `bca:install`, `whatsapp:install`, `chatwoot:install`, `botpress:install`,
 `gosend:install`, `laravel-email:install`, `loki:install`, `attachments:install`, `documents:install`. Each publishes the package config (plus publish-only
-migrations / views), keeps existing files unless `--force`, never migrates or edits `.env`, and only warns about
+migrations / views), keeps existing files unless `--force`, never edits `.env` and, except `accounting:install` (^5:
+also migrates, seeds the chart/roles/tax codes, syncs permissions and runs `accounting:doctor`), never migrates; it only warns about
 stale config of its own package (stale config of another package still throws), so it is also the way to
 republish after an upgrade.
 
@@ -149,6 +150,8 @@ lists (it links the package `UPGRADE.md`); never catch or silence it.
 7. Multi-step writes in `DB::transaction` with `lockForUpdate` on the row you dedupe on. Exception:
    call `journalByMapping()` with its `idempotency_key` outside your transaction (inside one a concurrent
    duplicate throws `DuplicateJournalException`).
+   Accounting ^5: post business events through services / `taxPosting()` and resolve accounts by role
+   (`Accounting::roles()`), never by account code; user-visible labels use SAK terms (Utang, Liabilitas, Saldo Laba).
 8. **Response envelope is opt-in, one switch per app.** `ELGIBOR_RESPONSE_ENVELOPE` (default `false`): off, every
    package answers exactly as its previous major; on, package API routes answer
    `{status, message, data, errors}` (+ `meta` for paginated lists, `code` for domain errors) and render their
@@ -172,6 +175,7 @@ lists (it links the package `UPGRADE.md`); never catch or silence it.
 - New CRUD / registration / approval module → `esol-make-module` first (spec → `esol:make-module`); hand-written
   modules and what the generator does not cover → `esol-new-module`
 - Bank VA / QRIS → `esol-add-payment`
+- Journals, accounts/roles, tax, statements, closing, saldo awal, moving an old ledger → `esol-accounting`
 - Stock documents → `esol-inventory-flow`
 - Reviewing a diff → `esol-review`
 - Releasing a package → `esol-release`

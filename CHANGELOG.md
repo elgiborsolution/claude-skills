@@ -3,6 +3,32 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.9.0] - 2026-12-30
+
+Skills describe laravel-accounting 5.0.0 (main `1a4f17e`).
+
+### Added
+- esol-accounting skill + `reference.md`: `accounting:install` / `accounting:doctor`, CoA templates, account roles
+  instead of account codes, posting through services and `Accounting::taxPosting()` (PPN 12% DPP Nilai Lain 11/12,
+  PPh, faktur/bupot data stored not generated, PPN netting), idempotency key + payload hash, reversal dates,
+  statements, month/year closing per entity, opening balances, `accounting:import-legacy`, dual-write cut-over, 4.x to
+  5.0 upgrade, SAK naming, `Accounting::fake()`; Indonesian trigger words.
+
+### Changed
+- esol-start: catalog row and packages.md entry for accounting ^5.0 (facade, roles, tax, permissions, events,
+  commands); `accounting:install` now migrates and seeds; rule on roles + SAK labels; next-skill pointer.
+- esol-add-payment: payment journal resolves the bank account by role (`accounting.roles.extra`), not a config
+  account id; payload-hash note (409 `IDEMPOTENCY_KEY_REUSED`); `Accounting::fake()` test option.
+- esol-new-module: posting section uses services / tax templates and roles; approval.md posts the journal after the
+  approval transaction (no approval-flow bridge in accounting).
+- esol-inventory-flow / packages.md: released inventory bridge tested with accounting ^4; accounting 5 keeps the
+  contract (validate on staging); roles to map.
+- esol-review: accounting 5 checks (templates over manual lines, no account codes, deterministic keyed payloads,
+  reserved source types, tax via calculator, statements, column-tenancy scope, SAK labels, doctor).
+- esol-release: `[Unreleased] - X.Y.Z` heading renamed before tagging; accounting docs and doctor table kept in step;
+  apps run `accounting:install` + `accounting:doctor`; update the cross-agent LLM guide.
+- templates/app-CLAUDE.md: accounting ^5.0 row and rules, `Accounting::fake()`.
+
 ## [0.8.0] - 2026-12-29
 
 Skills use laravel-module-kit 1.2.0 and `@elgiborsolution/ui` 0.7.0.
