@@ -131,7 +131,8 @@ provider host or hand-roll signatures where a fake exists.
   `authorize` (`ACCOUNTING_ROUTES_AUTHORIZE`); every route also under `{tenantId}/`; `statements/*`, `tax/reports/*`,
   `journals/mapped`, `opening-balances`, `account-roles` are new in 5.0; 5.1 adds `fixed-asset-categories`, `fixed-assets`,
   `receivables/*`, `payables/*`, `open-items/*`, `bank-reconciliations`, `budgets`, `exchange-rates`, `fx/revaluations`,
-  `tax/exports/coretax/{form}`; 5.2 (central): `closing-runs`, `consolidated/*`, `summary/*`, `periods/reopen-history`.
+  `tax/exports/coretax/{form}`; 5.2: `periods/reopen-history` (per tenant); central
+  only: `closing-runs`, `consolidated/*`, `summary/*`.
 - 5.2: `Services\ConsolidatedStatementService` / `ProfitLossSummaryService` (combined "Gabungan" reports, not PSAK
   110 consolidation; `Contracts\TenantRunner`, `Contracts\ConsolidationScope`), `Services\ClosingRunService`,
   `Contracts\JournalGuard` (tag `JournalGuard::TAG`, 409 `ACCOUNTING_JOURNAL_GUARDED`), `Services\ChartImportService`.
