@@ -1,6 +1,6 @@
-# laravel-accounting 5.1 reference
+# laravel-accounting 5.2 reference
 
-Checked against laravel-accounting 5.1.0 (`AGENTS.md`, `docs/coa.md`, `docs/tax.md`, `docs/adoption.md`, 5.1 docs below). The
+Checked against laravel-accounting 5.2.1 (5.1 modules: 5.1.0) (`AGENTS.md`, `docs/coa.md`, `docs/tax.md`, `docs/adoption.md`, 5.1 docs below). The
 installed copy wins when it differs.
 
 ## Facade `ESolution\LaravelAccounting\Facades\Accounting`
@@ -55,6 +55,8 @@ php artisan accounting:opening-balance saldo-awal.csv --date=2026-01-01 [--entit
 php artisan accounting:import-legacy financia --map=legacy-map.csv --from=2025-01-01 --to=2025-12-31 --dry-run [--json]
 php artisan accounting:import-legacy export-2025.csv --source-name=kasir-lama --map=legacy-map.csv --dry-run
 php artisan accounting:coa:migrate --map=<file.csv> [--industry= --entity= --tier= --dry-run]   # 4.x package chart
+php artisan accounting:coa:import <file.csv|LegacyChartSource class> [--update --dry-run --suggest-names --rename-legacy-terms]   # 5.2 own chart
+php artisan accounting:roles:template [--output=peran.csv]; php artisan accounting:roles:map peran.csv [--dry-run]       # 5.2
 ```
 
 - Opening CSV `account_code,debit,credit,description`, plain digits with a dot (`1500000.50`, never `1.500.000`),
@@ -84,13 +86,14 @@ php artisan accounting:coa:migrate --map=<file.csv> [--industry= --entity= --tie
 `Accounting.TaxCodes.{View,Create,Edit}`, `Accounting.TaxReports.{View,Export}`; 5.1: `Accounting.Receivables.View`,
 `Accounting.Payables.View`, `Accounting.OpenItems.Allocate`, `Accounting.BankReconciliations.{View,Create,Match,Close}`,
 `Accounting.FixedAssets.{View,Create,Edit,Delete,Depreciate,Dispose}`, `Accounting.Budgets.{View,Create,Edit,Approve,Delete}`,
-`Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`. Synced by `accounting:install`; a
-published `permissions` block must carry the 5.1 keys (else those routes deny).
+`Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`; 5.2: `Accounting.ClosingRuns.{View,Create,Retry}`,
+`Accounting.ConsolidatedReports.{View,Export}`. Synced by `accounting:install`; a published `permissions` block must
+carry the 5.1 / 5.2 keys (`closing_runs`, `consolidated_reports`), else those routes deny.
 
 ## Events
 
 `Events\JournalPosted`, `JournalReversed`, `PeriodClosed`, `PeriodReopened`, `YearClosed`, `YearReopened`
-(after commit, each with `tenantId`).
+(after commit, each with `tenantId`); 5.2: `ClosingRunStarted`, `ClosingRunCompleted`, `ClosingRunItemFailed`.
 
 ## Errors
 
@@ -114,6 +117,9 @@ published `permissions` block must carry the 5.1 keys (else those routes deny).
 | 422 `EXCHANGE_RATE_NOT_FOUND` | No rate of that source within `fx.max_rate_age_days`. `POST exchange-rates` |
 | 422 `taxpayer.npwp` / `lines.<id>` (Coretax) | No per-tenant taxpayer (`exports.tenants` / provider); invalid tax lines, all listed |
 | 501 `EXPORT_LIBRARY_MISSING` | XLSX/PDF without `phpoffice/phpspreadsheet` / `dompdf/dompdf` |
+| 409 `ACCOUNTING_JOURNAL_GUARDED` | An app `JournalGuard` refused post / reverse / draft change; resolve the app condition |
+| 409 `ACCOUNTING_CLOSING_RUN_CONFLICT` | A pending/running closing run exists for the period; wait, cancel or `--retry-failed` |
+| doctor `roles_required` warning (`empty_chart`) | `--chart=none` install, chart not imported yet: `accounting:coa:import`, `accounting:roles:map` |
 
 ## 5.1 modules
 
@@ -196,3 +202,80 @@ $profile)` / `importLines($id, array)`, `autoMatch($id)`, `match($id, $statement
 - `?format=xlsx|pdf` on `statements/*` and `tax/reports/*`; `php artisan accounting:export {report} --format=
   --param=key=value`. Optional `phpoffice/phpspreadsheet`, `dompdf/dompdf` (else 501 `EXPORT_LIBRARY_MISSING`);
   `exports.xlsx_max_rows` 20000 / `exports.pdf_max_rows` 3000 (422 above).
+
+## 5.2: combined reports, closing runs, JournalGuard, own chart
+
+Checked against tag `5.2.1` (`53874be`).
+
+### Combined cross-tenant reports (`docs/consolidated-reports.md`)
+
+```php
+$combined = app(\ESolution\LaravelAccounting\Services\ConsolidatedStatementService::class);
+$combined->financialPosition(['toko-a', 'toko-b'], '2026-01-31', null, [], ['group_by' => 'code']);   // or 'role'
+$combined->profitOrLoss($tenants, '2026-01-01', '2026-01-31');
+$combined->trialBalance($tenants, '2026-01-01', '2026-01-31');
+$combined->forEachTenant($tenants, fn () => Accounting::statements()->cashFlow('2026-01-01', '2026-01-31'));
+
+$summary = app(\ESolution\LaravelAccounting\Services\ProfitLossSummaryService::class);
+$summary->summary($tenants, '2026-01-01', '2026-01-31');        // KPI per tenant + total, margins, MoM/YoY
+$summary->detail('toko-a', '2026-01-01', '2026-01-31');
+$summary->accountBreakdown($tenants, '4101', '2026-01-01', '2026-01-31');
+```
+
+- "Gabungan": `basis: aggregation`, `eliminations: false`; no intra-group eliminations or NCI (not PSAK 110). Rows keyed
+  by `account_type` + code (or role), `name_conflict` / `type_conflict` flags; a failing tenant is `status: failed`,
+  `complete: false`, never dropped.
+- Services take an explicit tenant list, no authorization. Central routes `consolidated/{tenants,financial-position,
+  profit-or-loss,trial-balance}`, `summary/{profit-or-loss,profit-or-loss/{tenant},account-breakdown}` (JSON, CSV, XLSX,
+  PDF). `Contracts\ConsolidationScope` default: `accounting.consolidation.tenants` (list or `'*'`) + Gate
+  `elgibor.tenant-access`; empty = 403. `Contracts\TenantRunner`: stancl (`connection`) / `TenantResolver::runAs`
+  (`column`). Cache `consolidation.cache_ttl` (flushed on post / reverse / account changes).
+
+### Closing runs (`docs/closing-runs.md`)
+
+- `accounting:close-run --period=YYYY-MM [--tenants=a,b] [--retry-failed] [--close-year] [--cutoff=] [--user=] [--sync]`;
+  `ClosingRunService` `create($period, $tenants = null, ['close_year', 'requested_by'])`, `start($run, $sync = false)`,
+  `retryFailed`, `cancel`, `latest($period)`, `counts($run)`; API `closing-runs` (+ `{id}/retry`, `{id}/cancel`).
+- `acc_closing_runs` / `acc_closing_run_items` on the central connection (`closing_runs.connection` /
+  `ACCOUNTING_CLOSING_RUNS_CONNECTION`, else stancl's central connection). Items pending/running/succeeded/failed/
+  skipped with `attempts`, `last_error`. Queue `ACCOUNTING_CLOSING_RUNS_QUEUE_CONNECTION` / `_QUEUE`; jobs never
+  auto-retry. Doctor `closing_runs` warns on failed tenants or ones stuck past `closing_runs.stale_after_minutes`.
+- Reopen history: `ClosingService::reopenMonthWithReason($year, $month, $userId, $reason)`, `reopenHistory()`,
+  `accounting:close-month --reopen --reason=`, `GET periods/reopen-history` (table `acc_period_reopen_histories`).
+
+### JournalGuard
+
+```php
+use ESolution\LaravelAccounting\Contracts\JournalGuard;
+use ESolution\LaravelAccounting\Exceptions\JournalGuardException;
+use ESolution\LaravelAccounting\Models\JournalEntry;
+
+class ReconciliationLockGuard implements JournalGuard
+{
+    public function check(string $action, JournalEntry $journal, array $context = []): void
+    {
+        if ($action === self::REVERSE && $this->locked($journal)) {   // your query
+            throw new JournalGuardException(__('Jurnal terkunci oleh rekonsiliasi bank yang sudah selesai.'));
+        }
+    }
+}
+$this->app->tag([ReconciliationLockGuard::class], JournalGuard::TAG);   // AppServiceProvider::register()
+```
+
+Actions `post` (every posting incl. a reversal's mirror), `reverse` (context `reason`, `date`), `update_draft` (`data`),
+`delete_draft`. Inside the transaction after the row lock; throw to refuse (rolls back). Year-end closing journals are
+not guarded; `JournalApprovalGate` runs first.
+
+### Own chart (`docs/coa.md` "Bring your own chart", `docs/adoption.md` §1a)
+
+- `accounting:install --chart=none`: config, migrations, tax codes, template services with role-keyed lines (no
+  accounts), permissions, doctor; no template accounts/categories.
+- `accounting:coa:import`: CSV (`,` or `;`) `code, name, account_type` (explicit: `aset`, `liabilitas`, `ekuitas`,
+  `pendapatan`, `beban_pokok`, `beban_usaha`, ... or English), optional `parent_code`, `normal_balance` (opposite =
+  contra), `cash_flow_tag`, `is_monetary`, `active`, `category_code`, `current_class`, ...; or a
+  `Contracts\LegacyChartSource` class name. Fail-closed (all problems listed, one transaction); upsert by code
+  (`--update` to change existing); accounts with postings keep structural fields (`locked`); legacy names warned
+  (`Support\Coa\LegacyTerms`), renamed only with `--rename-legacy-terms`.
+- `accounting:roles:template` CSV: `role_key, account_code, entity, branch, expected_type, required, description_id,
+  description_en`. `accounting:roles:map`: `role_key, account_code[, entity|branch]`, all validated then all or nothing;
+  prints required roles still unmapped. 5.2.1 strips the `'` formula guard the template adds.

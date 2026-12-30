@@ -1,16 +1,17 @@
 ---
 name: esol-accounting
-description: Work with elgibor-solution/laravel-accounting ^5.1 in a Laravel app - install and accounting:doctor, SAK CoA template, account roles instead of account codes, posting business events with journalByMapping service templates, Indonesian tax (PPN 12% DPP nilai lain 11/12, PPnBM, PPh 21/22/23/4(2)/26, faktur/bupot data, masa reports), SAK statements, month and year closing per entity, opening balances, importing an existing ledger, dual-write and cut-over, 5.1 fixed assets, AR/AP aging, bank reconciliation, budgets, FX, Coretax/XLSX/PDF exports, upgrades, Accounting::fake tests. Use when code posts or reads journals or tax, sets up or maps accounts, or the request mentions jurnal, buku besar, neraca, neraca saldo, laba rugi, arus kas, PPN, PPh, faktur pajak, bukti potong, tutup buku, saldo awal, pemetaan akun, bagan akun, pindah dari sistem akuntansi lama, aset tetap, penyusutan, umur piutang, rekonsiliasi bank, anggaran, selisih kurs, e-Faktur, e-Bupot, or Coretax.
+description: Work with elgibor-solution/laravel-accounting ^5.2 in a Laravel app - install and accounting:doctor, account roles instead of codes, posting via journalByMapping service templates, Indonesian tax (PPN 12% DPP nilai lain 11/12, PPh, faktur/bupot data), SAK statements, closing, opening balances, adopting an existing ledger or chart (coa:import, roles:map), 5.1 fixed assets, AR/AP aging, bank reconciliation, budgets, FX, Coretax/XLSX/PDF, 5.2 combined cross-tenant reports, closing runs, JournalGuard, upgrades, Accounting::fake tests. Use when code posts or reads journals or tax, sets up or maps accounts, or the request mentions jurnal, buku besar, neraca, neraca saldo, laba rugi, laporan keuangan, arus kas, PPN, PPh, faktur pajak, bukti potong, tutup buku, saldo awal, pemetaan akun, bagan akun, CoA, pindah dari sistem akuntansi lama, aset tetap, penyusutan, umur piutang, rekonsiliasi bank, anggaran, selisih kurs, e-Faktur, e-Bupot, Coretax, laporan gabungan, or tutup buku semua tenant.
 ---
 
-# laravel-accounting 5.1
+# laravel-accounting 5.2
 
 Source of truth: the installed `vendor/elgibor-solution/laravel-accounting/` (`AGENTS.md` = full API, `README.md`,
 `UPGRADE.md`, `docs/coa.md` roles + service lines, `docs/tax.md`, `docs/adoption.md`, `docs/openapi.json`; 5.1:
 `docs/fixed-assets.md`, `docs/subledger.md`, `docs/bank-reconciliation.md`, `docs/budgets.md`, `docs/fx.md`,
-`docs/coretax.md`, `docs/exports.md`). Check
-`composer show elgibor-solution/laravel-accounting`: on 4.x follow its own docs or upgrade (section 9); on 5.0 the 5.1 modules (section 12) do not exist. Grep before
-using any class, method, key or command here. Tax templates, report list, adoption detail, 5.1 module APIs: [reference.md](reference.md).
+`docs/coretax.md`, `docs/exports.md`; 5.2: `docs/consolidated-reports.md`, `docs/closing-runs.md`, `docs/coa.md`
+"Bring your own chart", `docs/adoption.md` §1a). Check
+`composer show elgibor-solution/laravel-accounting`: on 4.x follow its own docs or upgrade (section 9); on 5.0 the 5.1 modules (section 12) do not exist; on 5.1 the 5.2 features (section 13) do not. Grep before
+using any class, method, key or command here. Tax templates, report list, adoption detail, 5.1 module and 5.2 APIs: [reference.md](reference.md).
 
 Requires PHP ^8.3 + `ext-bcmath`, Laravel 12/13, laravel-support ^1.1. A Laravel 11 app (Financia) upgrades Laravel
 first.
@@ -18,7 +19,7 @@ first.
 ## 1. Install and check
 
 ```bash
-composer require elgibor-solution/laravel-accounting:^5.1
+composer require elgibor-solution/laravel-accounting:^5.2
 php artisan accounting:install --industry=dagang --entity=pt --tier=sak_ep --tenancy=connection --no-interaction
 php artisan accounting:doctor            # exit 1 = errors; --json --tenant= --deep
 ```
@@ -27,12 +28,12 @@ php artisan accounting:doctor            # exit 1 = errors; --json --tenant= --d
   permissions (laravel-authentication), backfill AR/AP open items (up to `accounting.subledger.install_backfill_limit`
   journals, default 5000; `--skip-backfill`; bigger ledgers: `accounting:open-items:backfill` off-hours), run the
   doctor; returns its exit code. No separate `db:seed`. Column tenancy
-  seeds per `--tenant=`; stancl `--tenants`.
+  seeds per `--tenant=`; stancl `--tenants`. App with its own chart and codes: `--chart=none` (section 8).
 - Template: industry `dagang` | `jasa` | `manufaktur`, entity `pt` | `cv` | `ud` | `koperasi`, tier `sak_indonesia` |
   `sak_ep` | `sak_emkm`, `--locale=id|en`. Later: `accounting:coa:seed [--sync]`.
 - Run `accounting:doctor` after any change to roles, services, config or migrations, and before saying an integration
   works. It checks schema, guards, permissions, tenancy, required roles, mapped accounts, `saldo_laba`, account
-  attributes, periods, balances, tax codes/services, closed years, `subledger_control` (5.1, warning).
+  attributes, periods, balances, tax codes/services, closed years, `subledger_control` (5.1, warning), `closing_runs` (5.2, warning).
 
 ## 2. Roles, not account codes
 
@@ -136,7 +137,8 @@ Accounting::taxPosting()->attachDocument($taxLineId, $nomorFaktur, '2026-03-10')
   `trialBalance`, `generalLedger`, `generalJournal`; filters `entity_id`, `branch_id`, `project_id`,
   `cost_center_id`; HTTP `GET statements/*` (`format=csv`). Do not use `ReportService` / `reports/*` (deprecated) or
   SQL over `acc_*` for figures.
-- Month: `accounting:close-month {year} {month} [--soft] [--reopen]`; year: `accounting:close-year {year} [--reopen]`
+- Month: `accounting:close-month {year} {month} [--soft] [--reopen [--reason=]]` (5.2: reopen history,
+  `GET periods/reopen-history`); many tenants: `accounting:close-run` (section 13); year: `accounting:close-year {year} [--reopen]`
   (all months closed; one closing journal per entity into its `saldo_laba` account). Closed period =
   `PeriodLockedException`.
 
@@ -147,7 +149,28 @@ roles -> `accounting:import-legacy` (history, resumable, verified) **or** `accou
 day -> dual-write business events for a full month, compare `statements/trial-balance` daily -> cut over. A 4.x
 package chart: `accounting:coa:migrate --map=... --dry-run`. Commands and flags: [reference.md](reference.md).
 
-## 9. Upgrading 4.x -> 5.0 -> 5.1
+Keeping the app's own chart and codes (5.2, usual for Financia / toko-bengkel; per tenant `--tenant=`):
+
+```bash
+php artisan accounting:install --chart=none --no-interaction        # no template accounts; doctor roles_required = warning
+php artisan accounting:coa:import bagan-akun.csv --dry-run --suggest-names   # fix the file until the report is clean
+php artisan accounting:coa:import bagan-akun.csv                    # idempotent by code; --update for later changes
+php artisan accounting:roles:template --output=peran.csv            # fill account_code per role
+php artisan accounting:roles:map peran.csv --dry-run && php artisan accounting:roles:map peran.csv
+php artisan accounting:doctor                                       # exit 0; then opening balance or import-legacy (identity map)
+```
+
+CSV `code,name,account_type,parent_code` (+ `normal_balance`, `cash_flow_tag`, `current_class`, ...): `account_type` is
+always explicit (4xx can be equity). Legacy names (Hutang, Laba Ditahan, Aktiva, ...) are warnings; rename only with
+`--rename-legacy-terms`. Never insert `acc_accounts` rows by hand.
+
+## 9. Upgrading 4.x -> 5.0 -> 5.1 -> 5.2
+
+5.1 -> 5.2 (no PHP API or route break, `UPGRADE.md` "From 5.1 to 5.2"): `composer require ...:^5.2` (5.2.1+);
+`migrate` central (`acc_closing_runs*`) and per tenant (`acc_period_reopen_histories`; no stancl: set
+`ACCOUNTING_CLOSING_RUNS_CONNECTION` first); a published `permissions` block needs `closing_runs` and
+`consolidated_reports` (else deny), then `accounting:install`; set `consolidation.tenants` or bind
+`ConsolidationScope` (default 403); closing runs need a queue worker unless `--sync`.
 
 5.0 -> 5.1 (no PHP API break, `UPGRADE.md` "From 5.0 to 5.1", per tenant): `composer require ...:^5.1`; `migrate`;
 `accounting:install` (accounts 7110/7111, new roles, permissions, open-item backfill up to the limit, else
@@ -201,6 +224,21 @@ payload (409).
   identity comes from `Contracts\TaxExportDataProvider`; multi-tenant apps must set `exports.tenants` or bind their
   own provider (the global `exports.taxpayer` is never used with tenancy on).
 
+## 13. 5.2 multi-tenant and adoption (details: [reference.md](reference.md))
+
+- **Laporan gabungan:** `ConsolidatedStatementService` (`financialPosition`, `profitOrLoss`, `trialBalance`,
+  `forEachTenant`) and `ProfitLossSummaryService` (KPI per tenant, margins, MoM/YoY); routes `consolidated/*`,
+  `summary/*` (central). Title it **"Gabungan"**, never "Konsolidasian": plain sums, no eliminations, not PSAK 110.
+  Services do no authorization; routes check `Accounting.ConsolidatedReports.*` + `ConsolidationScope` (fail closed).
+- **Tutup buku semua tenant:** `php artisan accounting:close-run --period=YYYY-MM [--tenants=] [--close-year]
+  [--retry-failed] [--sync]` / `ClosingRunService`; one job per tenant, failures isolated and retryable, already
+  closed = skipped, one active run per period (409 `ACCOUNTING_CLOSING_RUN_CONFLICT`). No app-side tenant loop.
+- **Kunci jurnal app:** implement `Contracts\JournalGuard::check($action, $journal, $context)` (`post`, `reverse`,
+  `update_draft`, `delete_draft`), throw `JournalGuardException` (409 `ACCOUNTING_JOURNAL_GUARDED`), register with
+  `$this->app->tag([MyGuard::class], JournalGuard::TAG)`. Runs inside the journal transaction, so service calls
+  cannot bypass it (unlike controller / middleware checks).
+- **Bagan akun sendiri:** section 8.
+
 ## Done when
 
 - [ ] No account codes / ids in app code; roles mapped; `accounting:doctor` exits 0.
@@ -208,3 +246,4 @@ payload (409).
 - [ ] Tax via `tax()` / templates; faktur/bupot numbers stored, not generated.
 - [ ] Labels in SAK terms; tests with `Accounting::fake()` or `InteractsWithLedger`.
 - [ ] 5.1: open items backfilled (`subledger_control` clean); Coretax/XLSX/PDF exports have a per-tenant taxpayer.
+- [ ] 5.2: cross-tenant figures labelled "Gabungan"; app locks as a `JournalGuard`; own chart via `coa:import` + `roles:map`.

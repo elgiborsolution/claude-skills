@@ -3,6 +3,22 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.11.0] - 2026-12-31
+
+Skills describe laravel-accounting 5.2.1 (tag `5.2.1` = `53874be`).
+
+### Added
+- esol-accounting: section 13 and reference.md "5.2": combined cross-tenant ("Gabungan", not PSAK 110) reports
+  (`ConsolidatedStatementService`, `ProfitLossSummaryService`, `TenantRunner`, `ConsolidationScope`), closing runs
+  (`accounting:close-run`, `ClosingRunService`), reopen history, `Contracts\JournalGuard`; section 8 own-chart adoption
+  (`install --chart=none`, `accounting:coa:import`, `accounting:roles:template`, `accounting:roles:map`); 5.1 -> 5.2
+  upgrade; new permissions, events and error codes; trigger words.
+- esol-review: 5.2 checks ("Gabungan" label, package services instead of app tenant loops, `JournalGuard` for app
+  locks, chart import instead of hand-inserted accounts, 5.2 permission keys).
+
+### Changed
+- esol-start (SKILL.md, packages.md), templates/app-CLAUDE.md, README.md: laravel-accounting ^5.2.
+
 ## [0.10.0] - 2026-12-30
 
 Skills describe laravel-accounting 5.1.0 (tag `5.1.0` = `a8be551`).

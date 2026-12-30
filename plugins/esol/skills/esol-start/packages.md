@@ -90,9 +90,9 @@ provider host or hand-roll signatures where a fake exists.
 - Senders are container bindings `2fa.sender.email|sms|whatsapp` (callable `(string $to, string $message, array $context)`).
 - Permissions: none. Events: none (writes `two_fa_logs`).
 
-## laravel-accounting — `elgibor-solution/laravel-accounting` ^5.1 (major; skill `esol-accounting`)
+## laravel-accounting — `elgibor-solution/laravel-accounting` ^5.2 (major; skill `esol-accounting`)
 - Namespace `ESolution\LaravelAccounting`. Migrations: auto. `accounting:install [--industry= --entity= --tier=
-  --tenancy=connection|column --locale= --tenant= --tenants --skip-backfill]` migrates, seeds the SAK CoA template + roles +
+  --chart=template|none --tenancy=connection|column --locale= --tenant= --tenants --skip-backfill]` migrates, seeds the SAK CoA template + roles +
   services + tax codes, syncs permissions, backfills AR/AP open items (up to `subledger.install_backfill_limit`, 5000)
   and runs `accounting:doctor` (no separate `db:seed`). PHP ^8.3 + `ext-bcmath`.
 - Facade `Facades\Accounting`: `journal()`, `roles()`, `statements()`, `closing()`, `tax()`, `taxPosting()`,
@@ -118,23 +118,31 @@ provider host or hand-roll signatures where a fake exists.
   `Accounting.TaxCodes.{View,Create,Edit}`, `Accounting.TaxReports.{View,Export}`; 5.1: `Accounting.Receivables.View`,
   `Accounting.Payables.View`, `Accounting.OpenItems.Allocate`, `Accounting.BankReconciliations.{View,Create,Match,Close}`,
   `Accounting.FixedAssets.{View,Create,Edit,Delete,Depreciate,Dispose}`, `Accounting.Budgets.{View,Create,Edit,Approve,Delete}`,
-  `Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`.
-- Events (after commit): `JournalPosted`, `JournalReversed`, `PeriodClosed`, `PeriodReopened`, `YearClosed`, `YearReopened`.
+  `Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`; 5.2: `Accounting.ClosingRuns.{View,Create,Retry}`,
+  `Accounting.ConsolidatedReports.{View,Export}`.
+- Events (after commit): `JournalPosted`, `JournalReversed`, `PeriodClosed`, `PeriodReopened`, `YearClosed`, `YearReopened`;
+  5.2: `ClosingRunStarted`, `ClosingRunCompleted`, `ClosingRunItemFailed`.
 - Commands (all `--tenant=`): `accounting:install`, `accounting:doctor`, `accounting:opening-balance`,
   `accounting:import-legacy`, `accounting:coa:seed`, `accounting:coa:migrate`, `accounting:close-month`,
   `accounting:close-year`, `accounting:rebuild-balances`; 5.1: `accounting:open-items:backfill`, `accounting:depreciate`,
-  `accounting:fx-revalue`, `accounting:coretax:export`, `accounting:export`.
+  `accounting:fx-revalue`, `accounting:coretax:export`, `accounting:export`; 5.2: `accounting:close-run`,
+  `accounting:coa:import`, `accounting:roles:template`, `accounting:roles:map`.
 - Routes `accounting.routes` = `enabled` (`ACCOUNTING_ROUTES_ENABLED`), `prefix` `api/accounting`, `middleware`,
   `authorize` (`ACCOUNTING_ROUTES_AUTHORIZE`); every route also under `{tenantId}/`; `statements/*`, `tax/reports/*`,
   `journals/mapped`, `opening-balances`, `account-roles` are new in 5.0; 5.1 adds `fixed-asset-categories`, `fixed-assets`,
   `receivables/*`, `payables/*`, `open-items/*`, `bank-reconciliations`, `budgets`, `exchange-rates`, `fx/revaluations`,
-  `tax/exports/coretax/{form}`.
+  `tax/exports/coretax/{form}`; 5.2: `periods/reopen-history` (per tenant); central
+  only: `closing-runs`, `consolidated/*`, `summary/*`.
+- 5.2: `Services\ConsolidatedStatementService` / `ProfitLossSummaryService` (combined "Gabungan" reports, not PSAK
+  110 consolidation; `Contracts\TenantRunner`, `Contracts\ConsolidationScope`), `Services\ClosingRunService`,
+  `Contracts\JournalGuard` (tag `JournalGuard::TAG`, 409 `ACCOUNTING_JOURNAL_GUARDED`), `Services\ChartImportService`.
 - Tenancy: `accounting.tenancy.mode` `connection` (default, as 4.x) or `column` (`tenant_id` on every row, fail
   closed). HTTP `{tenantId}` / `X-Tenant` → `elgibor.tenant-access` Gate. Removed in 4.0: `route`, `tenancy` Gate
   `accounting-tenant-access`, env `ACCOUNTING_TENANCY_REQUIRE_GATE`. Removed in 5.0: config `cash_flow`.
 - Upgrade 4 → 5: `UPGRADE.md` (migrate, `accounting:coa:migrate --map=`, `accounting:install`, doctor). 5.0 → 5.1:
   `migrate`, `accounting:install` (new roles/accounts 7110/7111, permissions, open-item backfill), 5.1 keys in a
-  published `permissions` block.
+  published `permissions` block. 5.1 → 5.2: `migrate` (central closing runs, per-tenant reopen history), `closing_runs` /
+  `consolidated_reports` in a published `permissions` block, `consolidation.tenants`, `accounting:install`.
 
 ## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.6 (minor)
 - Namespace `ESolution\Inventory`. Migrations: auto. `inventory:install`. No routes, no permissions (apps guard their

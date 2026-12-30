@@ -139,6 +139,13 @@ Read the touched files fully, not just hunks. For any package API the diff calls
   without the open-item backfill (`accounting:open-items:backfill`, doctor `subledger_control`) or with a published
   `permissions` block missing the 5.1 keys (major). App `source_type` `FX_REVALUATION*` (reserved). Foreign-currency
   tax amounts not converted with `exchangeRates()->taxBase()` (kurs pajak KMK) (major).
+- 5.2: cross-tenant totals summed in app code instead of `ConsolidatedStatementService` / `ProfitLossSummaryService`,
+  or titled "Konsolidasian" / "consolidated" in UI or exports (major: plain sums without eliminations, label
+  "Gabungan"); a per-tenant month-close loop instead of `accounting:close-run` / `ClosingRunService` (major); app
+  journal locks (reconciliation, app period lock) in controllers / middleware / API hooks instead of a tagged
+  `Contracts\JournalGuard` (major: service calls bypass them); an own chart inserted into `acc_accounts` by hand
+  instead of `install --chart=none` + `accounting:coa:import` + `accounting:roles:map` (major); a published
+  `permissions` block missing `closing_runs` / `consolidated_reports` (major).
 
 **Migrations**
 - A migration file that exists on `origin/main` (or in a released tag) was modified: `git diff --name-status
