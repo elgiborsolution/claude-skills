@@ -119,6 +119,20 @@ Read the touched files fully, not just hunks. For any package API the diff calls
   `DB::transaction` unless `DuplicateJournalException` is handled.
 - Multi-step writes in `DB::transaction` with `lockForUpdate` on the row being checked.
 
+**Accounting (laravel-accounting ^5; skill `esol-accounting`)**
+- Business events posted with app-built `journalManual()` lines instead of a service (`journalByMapping()`) or
+  `Accounting::taxPosting()` (major). Hard-coded account codes / ids or first-digit logic instead of roles
+  (`Accounting::roles()`, role-mapped lines, `accounting.roles.extra`) (major).
+- Keyed payload not deterministic (`now()`, random text): same key, other payload = 409 `IDEMPOTENCY_KEY_REUSED`.
+  Reserved `source_type` (`YEAR_END_CLOSING`, `MANUAL_JOURNAL`, `OPENING_BALANCE`, `LEGACY_IMPORT`) used.
+- PPN/PPh computed by hand instead of `Accounting::tax()` / templates; "PPN 11%" or float math; faktur / bupot
+  numbers generated instead of stored (`attachDocument()`) (major).
+- Figures from `ReportService` / `reports/*` or SQL over `acc_*` instead of `statements()` / `taxReports()` (minor);
+  opening balances or history via hand-made journals instead of `accounting:opening-balance` / `accounting:import-legacy`.
+- Column tenancy: raw reads of package tables without `AccountingTenancy::scope()` (blocker).
+- User-visible labels with Hutang, Kewajiban, Laba Ditahan, Harga Pokok Penjualan, Aktiva (minor).
+- Setup changed (roles, services, accounting config, migrations) without `php artisan accounting:doctor` exiting 0.
+
 **Migrations**
 - A migration file that exists on `origin/main` (or in a released tag) was modified: `git diff --name-status
   origin/main...HEAD -- database/migrations` showing `M` = finding (must be a new migration).

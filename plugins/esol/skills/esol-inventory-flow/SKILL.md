@@ -14,8 +14,11 @@ its own abilities (e.g. `Inventory.Receipts.Create`, `Inventory.Receipts.Post`, 
 
 ## 1. Setup
 
-Versions: laravel-inventory ^4.5 (PHP ^8.3). The bridges are tested with laravel-accounting ^4 and
-e-solution/laravel-approval-flow ^2 (optional packages, no composer constraint between them: keep those majors).
+Versions: laravel-inventory ^4.5 (PHP ^8.3). The released bridges are tested with laravel-accounting ^4 and
+e-solution/laravel-approval-flow ^2 (optional packages, no composer constraint between them). laravel-accounting 5.0
+keeps the bridge contract (`journalByMapping()`, `reverse($id, $reason)`, `source_type`/`source_id` reads), but an
+inventory release tested against 5.x is not out yet: with accounting ^5 run `inventory:accounting:validate` and a
+staging posting + reversal before production. Accounting side (roles, doctor): skill `esol-accounting`.
 
 ```bash
 composer require elgibor-solution/laravel-inventory
@@ -99,6 +102,9 @@ $receipt->update(['inventory_document_id' => $document->id, 'status' => $documen
 - Caller-owned lines (AP, cash, revenue, VAT) go in `additionalJournalLines`; each `mapping_key` must start
   with the lowercase service code + `_` (e.g. `purchase_credit_`). Core adds only inventory cost lines.
 - Adjustments, counts and supplier returns need `document_mapping_keys.<type>` roles (see reference.md).
+- laravel-accounting 5 resolves non-dynamic lines through account roles (`persediaan`, `utang_usaha`,
+  `penyesuaian_persediaan`, ...): map them (`PUT account-roles/{role}`) and keep `php artisan accounting:doctor` at
+  exit 0. VAT purchases: `PURCHASE_CREDIT_VAT` / `PURCHASE_CASH_VAT` (`*_vat_d` on role `ppn_masukan`).
 
 ## 6. Stuck / failed journals
 

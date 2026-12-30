@@ -75,7 +75,9 @@ listener (`ShouldQueue`) with retries on `PaymentReceived`, and make every step 
 
 1. Journal with `idempotency_key` = `$payment->idempotencyKey()` (`{provider}:{channel}:{tenant}:{reference}`,
    parts rawurlencoded, sha256 form above 191 chars; laravel-accounting dedupes on it). A retry returns the
-   original journal and writes nothing, even after the period closed.
+   original journal and writes nothing, even after the period closed. accounting ^5 also hashes the payload: the
+   same key with a different payload is 409 `IDEMPOTENCY_KEY_REUSED`, so build the payload only from the event
+   getters (no `now()`).
 2. **Do not wrap `journalByMapping()` in your own `DB::transaction`.** Outside a caller transaction a concurrent
    duplicate resolves to the winner; inside one it may throw
    `ESolution\LaravelAccounting\Exceptions\DuplicateJournalException` (409, retry after the transaction ends).
@@ -116,8 +118,8 @@ class RecordPayment implements ShouldQueue
             'source_id'       => (string) $invoice->id,
             'reference_no'    => $payment->reference(),
             'items' => [
-                ['mapping_key' => 'receivable_payment_cash_d', 'amount' => $payment->amount(),
-                 'account_id' => config("payments.{$payment->provider()}.bank_account_id")], // your bank account
+                ['mapping_key' => 'receivable_payment_cash_d', 'amount' => $payment->amount(),     // role bank, dynamic
+                 'account_id' => Accounting::roles()->resolve("bank_{$payment->provider()}")],    // app role; null = default bank
                 ['mapping_key' => 'receivable_payment_ar_k', 'amount' => $payment->amount()],
             ],
         ]);
@@ -137,8 +139,11 @@ class RecordPayment implements ShouldQueue
 - `reference()` per bank: BNI `trx_id` (your invoice reference); BRIVA `"{virtualAccountNo without spaces}:{paymentRequestId or X-EXTERNAL-ID}"`
   (find the invoice through the paid `BriVaPaymentLog`, [bri.md](bri.md)); BRI QRIS `originalReferenceNo`. BCA has
   no event: build your own stable key, e.g. `bca:{paymentRequestId}`.
-- The mapping keys above are from the seeded `CUSTOMER_RECEIVABLE_PAYMENT` service; check they exist in
-  the app's accounting catalog (`acc_service_accounts`) before use.
+- The mapping keys above are from the seeded `CUSTOMER_RECEIVABLE_PAYMENT` service (laravel-accounting ^5: D role
+  `bank`, K role `piutang_usaha`); check them with `GET services` before use. One GL account per bank: declare app
+  roles (`bank_bni`, `bank_bri`) in `config/accounting.php` `roles.extra`, map them with `PUT account-roles/{role}`;
+  never put account ids or codes in config. Customer withheld PPh 23 on payment: use
+  `Accounting::taxPosting()->customerPaymentWithholding([...])` instead (skill `esol-accounting`).
 - If you must journal inside your own transaction, catch `DuplicateJournalException` and let the queued job
   retry (`$this->release(30)` or rethrow); the retry then returns the existing journal.
 - Compare amounts with `bccomp($paid, $invoice->total, 2)`, never `==` on floats. BNI/BRI already
@@ -172,7 +177,8 @@ signatures/encryption. The `fake()` calls throw `LogicException` outside the `te
   `Event::assertDispatched(BniBillingPaid::class, fn (PaymentReceived $p) => $p->amount() === '15000.00')`) or,
   end to end, that your queued listener on `PaymentReceived` ran once (sync queue in tests).
 - Listener: call it twice for the same event (`(new RecordPayment)->handle(new BniBillingPaid($billing, null, 'va'))`)
-  and assert one `JournalEntry` (same `idempotency_key`), invoice paid. Also test unknown invoice and, for BRI,
+  and assert one `JournalEntry` (same `idempotency_key`), invoice paid; or without a ledger DB,
+  `Accounting::fake()` + `Accounting::assertJournalPosted('CUSTOMER_RECEIVABLE_PAYMENT')`. Also test unknown invoice and, for BRI,
   `verified() === false`.
 - laravel-starter has the full pattern in `tests/Feature/Examples/PaymentPaidListenerTest.php`.
 

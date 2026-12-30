@@ -5,7 +5,8 @@
 Laravel app built on the elgiborsolution packages (majors of 2026-12-26: PHP ^8.3, Laravel 12/13,
 `elgibor-solution/laravel-support` ^1.1; building blocks of 2026-12-27: support ^1.2, authentication ^3.1,
 attachments ^1.0, documents ^1.0, whatsapp-meta / email ^3.1, inventory ^4.5; module generator of 2026-12-28:
-approval-flow ^2.1, support ^1.3, authentication ^3.2, form-builder ^3.0.1, laravel-module-kit ^1.2 dev). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
+approval-flow ^2.1, support ^1.3, authentication ^3.2, form-builder ^3.0.1, laravel-module-kit ^1.2 dev;
+accounting ^5.0 of 2026-12-30). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
 session). Package catalog and version matrix: https://github.com/elgiborsolution/.github (`CATALOG.md`,
 `COMPATIBILITY.md`).
 
@@ -19,7 +20,7 @@ Keep only the rows this app uses; add the app's own modules.
 | Auth, roles, permissions, menu | `elgibor-solution/laravel-authentication` | `vendor/elgibor-solution/laravel-authentication/AGENTS.md` |
 | File uploads / attachments | `elgibor-solution/laravel-attachments` | `vendor/elgibor-solution/laravel-attachments/README.md` |
 | Invoice / receipt print | `elgibor-solution/laravel-documents` | `vendor/elgibor-solution/laravel-documents/README.md` |
-| Accounting / GL | `elgibor-solution/laravel-accounting` | `vendor/elgibor-solution/laravel-accounting/AGENTS.md` |
+| Accounting / GL, tax, statements | `elgibor-solution/laravel-accounting` ^5.0 | `vendor/elgibor-solution/laravel-accounting/AGENTS.md`, `docs/coa.md`, `docs/tax.md` |
 | Inventory | `elgibor-solution/laravel-inventory` | `vendor/elgibor-solution/laravel-inventory/AGENTS.md` |
 | Approvals | `e-solution/laravel-approval-flow` | `vendor/e-solution/laravel-approval-flow/AGENTS.md` |
 | Payments BNI / BRI / BCA | `elgibor-solution/laravel-payment-bni` / `-bri` / `-bca` | `vendor/elgibor-solution/laravel-payment-*/AGENTS.md` |
@@ -68,6 +69,11 @@ events that exist there or in `vendor/<package>/src`. Upgrading a package across
   `idempotency_key` = `$payment->idempotencyKey()`, outside any outer `DB::transaction`; use the getters
   (`amount()`, `verified()`, `tenant()`). Events are classes: string listeners never fire.
 - Posted journals / inventory documents are immutable: correct with `reverse()`.
+- Accounting: CoA template <industry/entity/tier>, tenancy mode <connection|column>. Business events through services
+  (`journalByMapping()`) or `Accounting::taxPosting()`, accounts by role (`Accounting::roles()`), never account codes;
+  PPN/PPh via `Accounting::tax()`; faktur/bupot numbers stored, never generated; figures from `statements()`. Run
+  `php artisan accounting:doctor` (exit 0) after accounting setup changes. Labels in SAK terms (Utang, Liabilitas,
+  Saldo Laba, Beban Pokok Penjualan; never Hutang, Kewajiban, Laba Ditahan).
 - Released migrations are never edited: new migration with `Schema::hasTable` / `hasColumn` guards.
 - Install / re-install a package with `php artisan <pkg>:install` (idempotent; publishes config and publish-only
   migrations, prints next steps). Publish-only migrations (bni, bri, chatwoot, botpress): re-run it after every
@@ -91,6 +97,8 @@ php artisan test            # or: composer test
    and builders instead of hand-rolled stubs or signatures (`BniFake`/`BniCallback`, `BriFake`/`BriCallback`,
    `BcaFake`, `WhatsAppFake`/`WhatsAppWebhook`, `GoSendFake`/`GoSendWebhook`, `SendGridFake`/`SendGridWebhook`,
    `LokiFake`, `AttachmentsFake`, `DocumentsFake`, `Sequence::fake()`, `MenuFake`; notification channels via
-   `WhatsAppFake` / `SendGridFake` `assertNotificationSent()`; each package's README "Testing"). Fakes throw outside the `testing` environment.
+   `WhatsAppFake` / `SendGridFake` `assertNotificationSent()`; `Accounting::fake()` + `assertJournalPosted()` for
+   journals; each package's README "Testing"). Fakes throw outside the `testing` environment (`Accounting::fake()`
+   does not check: keep it in tests).
 2. Self-review with `/esol:esol-review`.
 3. No edited released migrations, no float money, no unguarded routes.
