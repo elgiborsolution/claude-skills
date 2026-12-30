@@ -12,9 +12,6 @@ form-builder 3.0.1; CHANGELOG.md 0.7.0 / 0.7.1) and the report generator (larave
 
 - laravel-accounting 5.0.0: skills (0.9.0) were written from `main` at `1a4f17e` before the `5.0.0` tag existed.
   After tagging, diff the tag against `1a4f17e` (`git diff 1a4f17e 5.0.0 -- src config routes`) and fix any drift.
-- laravel-inventory: accounting 5.x support (branch_id / product_id for role overrides, 5.x alongside 4.x) is on
-  branch `feat/accounting-5`, unreleased. esol-inventory-flow still says the released bridge is tested with
-  accounting ^4; update it when that ships.
 
 Known future work (not started): unify PHP namespaces and composer vendors (`ESolution\` vs `ElgiborSolution\`,
 `e-solution/` vs `elgibor-solution/`) in one coordinated rename major; a BCA `PaymentReceived` event (minor);

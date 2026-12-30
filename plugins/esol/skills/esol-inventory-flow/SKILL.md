@@ -14,11 +14,15 @@ its own abilities (e.g. `Inventory.Receipts.Create`, `Inventory.Receipts.Post`, 
 
 ## 1. Setup
 
-Versions: laravel-inventory ^4.5 (PHP ^8.3). The released bridges are tested with laravel-accounting ^4 and
-e-solution/laravel-approval-flow ^2 (optional packages, no composer constraint between them). laravel-accounting 5.0
-keeps the bridge contract (`journalByMapping()`, `reverse($id, $reason)`, `source_type`/`source_id` reads), but an
-inventory release tested against 5.x is not out yet: with accounting ^5 run `inventory:accounting:validate` and a
-staging posting + reversal before production. Accounting side (roles, doctor): skill `esol-accounting`.
+Versions: laravel-inventory ^4.6 (PHP ^8.3). The bridge is tested with laravel-accounting ^4 and ^5 and
+e-solution/laravel-approval-flow ^2 (optional packages, no composer constraint between them). With accounting ^5
+column tenancy (`ACCOUNTING_TENANCY_MODE=column`): lookups are scoped to the current tenant (fail closed without
+one), each document records its accounting tenant, `inventory:accounting:sync` posts per recorded tenant and
+cross-tenant post/reversal is refused; documents created before 4.6 are skipped by sync (with an `accounting_error`)
+until posted under the right tenant. Account roles resolve and `inventory:accounting:validate` warns about lines
+with no account. `inventory.accounting.role_context.branch` / `.product` (`INVENTORY_ACCOUNTING_SEND_BRANCH` /
+`INVENTORY_ACCOUNTING_SEND_PRODUCT`) are opt-in, off by default: enable only when accounting branch / product ids are
+the inventory ids. Accounting side (roles, doctor): skill `esol-accounting`.
 
 ```bash
 composer require elgibor-solution/laravel-inventory

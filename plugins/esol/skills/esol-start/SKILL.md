@@ -43,7 +43,7 @@ Full package map with permissions and gotchas: [packages.md](packages.md).
 Current majors (2026-12-26): every package requires PHP ^8.3, Laravel 12 or 13 and
 `elgibor-solution/laravel-support` ^1.1 (shared envelope, tenancy, payments and legacy-config contracts).
 Building blocks of 2026-12-27: laravel-support 1.2 (`Sequence`), authentication 3.1 (menu), laravel-attachments
-1.0, laravel-documents 1.0, whatsapp-meta / email 3.1 (notification channels), inventory 4.5 (auto-numbering).
+1.0, laravel-documents 1.0, whatsapp-meta / email 3.1 (notification channels), inventory 4.6 (accounting 5 bridge, auto-numbering).
 Module generator of 2026-12-28: approval-flow 2.1 (checklist, return/resubmit, timeline), laravel-support 1.3
 (`HasLifecycle`, `IndonesianRegionCode`), authentication 3.2 (`UserProvisioner`, activation codes), form-builder
 3.0.1 (API Builder `permission` enforced) and laravel-module-kit 1.0 (`esol:make-module`, dev only). Report
