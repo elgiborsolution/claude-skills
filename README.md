@@ -3,14 +3,14 @@
 A Claude Code plugin marketplace for Laravel apps built on the elgiborsolution packages
 (laravel-authentication, laravel-accounting, laravel-inventory, laravel-approval-flow, laravel-payment-bni/bri/bca,
 laravel-form-builder, laravel-report-builder, laravel-whatsapp-meta, laravel-email, laravel-attachments,
-laravel-documents, and the others). It helps developers and AI agents work faster and ship fewer bugs. Version 0.9.0
+laravel-documents, and the others). It helps developers and AI agents work faster and ship fewer bugs. Version 0.9.1
 targets the package majors released 2026-12-26 (PHP ^8.3, Laravel 12/13) plus the building blocks of 2026-12-27:
 laravel-support 1.2 `Sequence`, authentication 3.1 menus, laravel-attachments 1.0, laravel-documents 1.0, and the
 whatsapp-meta / email 3.1 notification channels, and the module generator of 2026-12-28: laravel-module-kit 1.0
 (`esol:make-module`), approval-flow 2.1, laravel-support 1.3, authentication 3.2, form-builder 3.0.1 and the
 `@elgiborsolution/ui` schematic; 0.8.0 adds report specs (laravel-module-kit 1.2 `kind: report`,
 `@elgiborsolution/ui` 0.7); 0.9.0 describes laravel-accounting 5.0 (roles, posting templates, Indonesian tax,
-statements, closing, adoption of an existing ledger) in the new `esol-accounting` skill. See [CHANGELOG.md](CHANGELOG.md).
+statements, closing, adoption of an existing ledger) in the new `esol-accounting` skill; 0.9.1 follows laravel-inventory 4.6 (accounting 5 support) and accounting 5.0.1. See [CHANGELOG.md](CHANGELOG.md).
 
 Marketplace `elgiborsolution`, one plugin `esol`:
 

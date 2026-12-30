@@ -143,7 +143,7 @@ package chart: `accounting:coa:migrate --map=... --dry-run`. Commands and flags:
 
 `vendor/elgibor-solution/laravel-accounting/UPGRADE.md`: back up; MySQL guard privileges (or
 `ACCOUNTING_DATABASE_GUARDS=false`); `composer require ...:^5.0`; `migrate` (backfills `acc_daily_balances`);
-`accounting:coa:migrate --map=vendor/elgibor-solution/laravel-accounting/database/seeders/data/coa/legacy-4x-map.csv`
+`accounting:coa:migrate --map=database/seeders/data/coa/legacy-4x-map.csv` (5.0.1+ resolves it from the package dir; no `vendor/...` path; an unmapped role fails with `mapping_role_unmapped`)
 (`--dry-run` first); `accounting:install --no-interaction`; doctor until 0. Code: match exception classes / `error_code`
 not message text (messages are Indonesian by default), reversed journals have status `reversed`, key reuse with a new
 payload is 409, reserved source types refused, `reverse()` signature grew.

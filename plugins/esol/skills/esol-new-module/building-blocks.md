@@ -1,7 +1,7 @@
 # Building blocks: numbers, files, print, menu, notifications
 
 Released 2026-12-27: laravel-support 1.2.0, laravel-authentication v3.1.0, laravel-attachments 1.0.0,
-laravel-documents 1.0.0, laravel-whatsapp-meta 3.1.0, laravel-email 3.1.0, laravel-inventory 4.5.0.
+laravel-documents 1.0.0, laravel-whatsapp-meta 3.1.0, laravel-email 3.1.0, laravel-inventory 4.5.0 (4.6.0 adds accounting 5 support, 2026-12-30).
 Use these packages and do not hand-roll the same thing in app code. Read the installed docs first:
 `vendor/elgibor-solution/laravel-attachments/README.md` and `vendor/elgibor-solution/laravel-documents/README.md`
 (their dist ships no AGENTS.md), and the laravel-support README "Document numbering".

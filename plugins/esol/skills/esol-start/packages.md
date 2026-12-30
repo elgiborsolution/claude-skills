@@ -124,10 +124,11 @@ provider host or hand-roll signatures where a fake exists.
   `accounting-tenant-access`, env `ACCOUNTING_TENANCY_REQUIRE_GATE`. Removed in 5.0: config `cash_flow`.
 - Upgrade 4 → 5: `UPGRADE.md` (migrate, `accounting:coa:migrate --map=`, `accounting:install`, doctor).
 
-## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.5 (minor)
+## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.6 (minor)
 - Namespace `ESolution\Inventory`. Migrations: auto. `inventory:install`. No routes, no permissions (apps guard their
-  own endpoints with `Inventory.<Resource>.<Action>`). Released bridges tested with accounting ^4 and approval-flow ^2
-  (optional packages, no composer constraint); accounting 5.0 keeps the bridge contract (validate on staging).
+  own endpoints with `Inventory.<Resource>.<Action>`). Bridge tested with accounting ^4 and ^5 and approval-flow ^2
+  (optional packages, no composer constraint); 4.6: column-tenancy lookups and per-tenant sync, role resolution,
+  opt-in `role_context` branch/product (off by default).
 - Facade `Facades\Inventory`: `post(DocumentData)`, `transfer(TransferData)`, `reverse(ReversalRequest)`,
   `resumeApproved(int)`, `syncAccounting(int)`, reservations, stock card, valuation.
 - Events: `Events\DocumentPosted`, `Events\AccountingSyncFailed`, `Events\ReorderPointReached`.

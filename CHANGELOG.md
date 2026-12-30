@@ -3,6 +3,18 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.9.1] - 2026-12-30
+
+Docs follow laravel-inventory 4.6.0 and laravel-accounting 5.0.1.
+
+### Changed
+- esol-inventory-flow, esol-start (SKILL.md, packages.md), esol-new-module/building-blocks.md,
+  templates/app-CLAUDE.md: inventory ^4.6, tested with accounting ^4 and ^5; column-tenancy behaviour, opt-in
+  `role_context` branch/product.
+- esol-accounting: `accounting:coa:migrate --map=` takes the package-relative path from 5.0.1 (no `vendor/...`);
+  `mapping_role_unmapped`.
+- PENDING.md: removed the resolved inventory accounting-5 item.
+
 ## [0.9.0] - 2026-12-30
 
 Skills describe laravel-accounting 5.0.0 (main `1a4f17e`).
