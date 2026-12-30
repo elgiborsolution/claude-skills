@@ -135,7 +135,7 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - 5.1: app-side depreciation, aging, bank-reconciliation, budget or Coretax XML code instead of `fixedAssets()`,
   `subledger()`, `bankReconciliation()`, `budgets()`, `accounting:coretax:export` (major); reconciliation columns added
   to `acc_journal_entry_details` (blocker: posted lines are immutable). Multi-tenant Coretax / XLSX / PDF export without
-  a per-tenant taxpayer (`exports.tenants` or a bound `TaxExportDataProvider`) (blocker: wrong NPWP). Upgrade to 5.1
+  a per-tenant taxpayer (`exports.tenants` or a bound `TaxExportDataProvider`) (blocker: missing NPWP / 422 by default; a custom provider must be tenant-scoped or it files a foreign NPWP). Upgrade to 5.1
   without the open-item backfill (`accounting:open-items:backfill`, doctor `subledger_control`) or with a published
   `permissions` block missing the 5.1 keys (major). App `source_type` `FX_REVALUATION*` (reserved). Foreign-currency
   tax amounts not converted with `exchangeRates()->taxBase()` (kurs pajak KMK) (major).
