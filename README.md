@@ -10,7 +10,7 @@ whatsapp-meta / email 3.1 notification channels, and the module generator of 202
 (`esol:make-module`), approval-flow 2.1, laravel-support 1.3, authentication 3.2, form-builder 3.0.1 and the
 `@elgiborsolution/ui` schematic; 0.8.0 adds report specs (laravel-module-kit 1.2 `kind: report`,
 `@elgiborsolution/ui` 0.7); 0.9.0 describes laravel-accounting 5.0 (roles, posting templates, Indonesian tax,
-statements, closing, adoption of an existing ledger) in the new `esol-accounting` skill. See [CHANGELOG.md](CHANGELOG.md).
+statements, closing, adoption of an existing ledger) in the new `esol-accounting` skill; 0.9.1 follows laravel-inventory 4.6 (accounting 5 support) and accounting 5.0.1. See [CHANGELOG.md](CHANGELOG.md).
 
 Marketplace `elgiborsolution`, one plugin `esol`:
 
