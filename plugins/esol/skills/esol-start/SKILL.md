@@ -60,7 +60,7 @@ generator of 2026-12-28: laravel-module-kit 1.2 (`kind: report`) and the `@elgib
 | File uploads / attachments (private, tenant-scoped, signed downloads, S3 presign) | laravel-attachments | `elgibor-solution/laravel-attachments` |
 | Invoice / receipt / quotation / delivery note / PO print (PDF, thermal ESC/POS) | laravel-documents | `elgibor-solution/laravel-documents` |
 | Second factor (TOTP, email/SMS/WA codes) | laravel-2fa | `elgibor-solution/laravel-2fa` |
-| Chart of accounts (SAK template, account roles), journals, Indonesian tax (PPN/PPh, faktur/bupot data), statements, closing, saldo awal, legacy import | laravel-accounting | `elgibor-solution/laravel-accounting` ^5.0 (skill `esol-accounting`) |
+| Chart of accounts (SAK template, account roles), journals, Indonesian tax (PPN/PPh, faktur/bupot data, Coretax XML), statements (XLSX/PDF), closing, saldo awal, legacy import, fixed assets, AR/AP aging, bank reconciliation, budgets, FX | laravel-accounting | `elgibor-solution/laravel-accounting` ^5.1 (skill `esol-accounting`) |
 | Stock, costing, reservations, transfers, stock card | laravel-inventory | `elgibor-solution/laravel-inventory` |
 | Multi-step approvals (rules, workflows, delegation, SLA) | laravel-approval-flow | `e-solution/laravel-approval-flow` |
 | Config-driven data sources, generated CRUD APIs, forms, imports | laravel-form-builder | `elgibor-solution/laravel-form-builder` |
@@ -175,7 +175,8 @@ lists (it links the package `UPGRADE.md`); never catch or silence it.
 - New CRUD / registration / approval module → `esol-make-module` first (spec → `esol:make-module`); hand-written
   modules and what the generator does not cover → `esol-new-module`
 - Bank VA / QRIS → `esol-add-payment`
-- Journals, accounts/roles, tax, statements, closing, saldo awal, moving an old ledger → `esol-accounting`
+- Journals, accounts/roles, tax, statements, closing, saldo awal, moving an old ledger, aset tetap, umur piutang,
+  rekonsiliasi bank, anggaran, selisih kurs, Coretax → `esol-accounting`
 - Stock documents → `esol-inventory-flow`
 - Reviewing a diff → `esol-review`
 - Releasing a package → `esol-release`

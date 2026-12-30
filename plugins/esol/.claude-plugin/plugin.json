@@ -1,7 +1,7 @@
 {
   "name": "esol",
   "displayName": "Elgibor Solution Laravel",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Skills for building and maintaining Laravel apps on the elgiborsolution packages (auth, accounting + Indonesian tax, inventory, approval-flow, payments BNI/BRI/BCA, messaging, builders, numbering, attachments, documents, menus, notifications, module generator)",
   "author": {
     "name": "elgiborsolution",

@@ -3,6 +3,26 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.10.0] - 2026-12-30
+
+Skills describe laravel-accounting 5.1.0 (tag `5.1.0` = `a8be551`).
+
+### Added
+- esol-accounting: section 12 and reference.md "5.1 modules": fixed assets (`fixedAssets()`, `accounting:depreciate`,
+  PMK 72/2023 fiscal groups, disposal, register/card), AR/AP open items + aging (`openItems()`, `subledger()`,
+  `accounting:open-items:backfill`), bank reconciliation (`bankReconciliation()`), budgets (`budgets()`), exchange
+  rates + FX revaluation (`exchangeRates()`, `fx()`, `accounting:fx-revalue`), Coretax XML
+  (`accounting:coretax:export`, `TaxExportDataProvider`, fail-closed per-tenant taxpayer) and XLSX/PDF exports;
+  5.0 -> 5.1 upgrade; new permissions, reserved source types and error codes; trigger words (aset tetap,
+  penyusutan, umur piutang, rekonsiliasi bank, anggaran, selisih kurs, e-Faktur, e-Bupot, Coretax).
+- esol-review: 5.1 checks (package modules instead of app code, per-tenant taxpayer for exports, open-item
+  backfill, 5.1 keys in a published `permissions` block, reserved `FX_REVALUATION*`, kurs pajak via `taxBase()`).
+
+### Changed
+- esol-start (SKILL.md, packages.md), templates/app-CLAUDE.md: laravel-accounting ^5.1, 5.1 facade methods,
+  commands, routes, permissions, `--skip-backfill`.
+- PENDING.md: removed the 5.0.0 drift item (`git diff 1a4f17e 5.0.0 -- src config routes` is empty).
+
 ## [0.9.1] - 2026-12-30
 
 Docs follow laravel-inventory 4.6.0 and laravel-accounting 5.0.1.
