@@ -1,6 +1,6 @@
-# laravel-accounting 5.3 reference
+# laravel-accounting 5.4 reference
 
-Checked against laravel-accounting 5.3.0 (5.1 modules: 5.1.0, 5.2: 5.2.1) (`AGENTS.md`, `docs/coa.md`, `docs/tax.md`, `docs/adoption.md`, 5.1 docs below). The
+Checked against laravel-accounting 5.4.0 (5.1 modules: 5.1.0, 5.2: 5.2.1, 5.3: 5.3.0) (`AGENTS.md`, `docs/coa.md`, `docs/tax.md`, `docs/adoption.md`, 5.1 docs below). The
 installed copy wins when it differs.
 
 ## Facade `ESolution\LaravelAccounting\Facades\Accounting`
@@ -87,8 +87,8 @@ php artisan accounting:roles:template [--output=peran.csv]; php artisan accounti
 `Accounting.Payables.View`, `Accounting.OpenItems.Allocate`, `Accounting.BankReconciliations.{View,Create,Match,Close}`,
 `Accounting.FixedAssets.{View,Create,Edit,Delete,Depreciate,Dispose}`, `Accounting.Budgets.{View,Create,Edit,Approve,Delete}`,
 `Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`; 5.2: `Accounting.ClosingRuns.{View,Create,Retry}`,
-`Accounting.ConsolidatedReports.{View,Export}`; 5.3: `Accounting.BankReconciliations.Reopen`. Synced by `accounting:install`; a published `permissions` block must
-carry the 5.1 / 5.2 / 5.3 keys (`closing_runs`, `consolidated_reports`, `bank_reconciliations.reopen`), else those routes deny.
+`Accounting.ConsolidatedReports.{View,Export}`; 5.3: `Accounting.BankReconciliations.Reopen`; 5.4: `Accounting.BankReconciliations.Update`. Synced by `accounting:install`; a published `permissions` block must
+carry the 5.1-5.4 keys (`closing_runs`, `consolidated_reports`, `bank_reconciliations.reopen`, `bank_reconciliations.update`), else those routes deny.
 
 ## Events
 
@@ -112,6 +112,7 @@ carry the 5.1 / 5.2 / 5.3 keys (`closing_runs`, `consolidated_reports`, `bank_re
 | 409 `ACCOUNTING_JOURNAL_APPROVAL_PENDING` | `JournalApprovalGate` refused posting |
 | 422 `JOURNAL_UNBALANCED`, `TAX_CODE_NOT_EFFECTIVE` | Debit != kredit; no tax code version for the date |
 | 409 `ACCOUNTING_SUBLEDGER_STATE` | Closed bank reconciliation session changed (5.3: `reopen()` first); reopen before the 5.3 migration |
+| 409 `ACCOUNTING_BANK_RECONCILIATION_CLOSED` / `ACCOUNTING_BANK_STATEMENT_LINE_MATCHED` / `_ADJUSTED` (5.4) | Correcting a line of a closed session (reopen), a matched line (unmatch), a line with a live adjusting journal (reverse it) |
 | 409 `ACCOUNTING_BANK_RECONCILIATION_NOT_CLOSED` / `_NOT_LATEST` / `_PERIOD_CLOSED` / `_EARLIER_REOPENED` | Reopen refused (not closed, not the latest, period month closed); later session while an earlier reopened one is open |
 | 409 `BUDGET_STATUS_INVALID`, `BUDGET_VERSION_CONFLICT` | Approved/locked budget edited (copy a new version); concurrent duplicate version (retry) |
 | 409 `FX_REVALUATION_OUTDATED` | Month revalued with other figures. `--redo` |
@@ -164,7 +165,7 @@ Checked against tag `5.1.0` (`a8be551`). All tables carry `tenant_id`; money is 
 $profile)` / `importLines($id, array)`, `autoMatch($id)`, `match($id, $statementLineIds, $detailIds)`,
 `unmatch($id, $matchId)`, `adjust($id, $lineId, $type)` (`bank_charge`, `interest_income`, `interest_tax`; config
 `accounting.bank_reconciliation.adjustments`), `report($id)`, `close($id)` (difference 0; then 409
-`ACCOUNTING_SUBLEDGER_STATE`; 5.3: `reopen($id, $reason)`). CSV profiles `accounting.bank_reconciliation.profiles` (`default`,
+`ACCOUNTING_SUBLEDGER_STATE`; 5.3: `reopen($id, $reason)`; 5.4: `updateLine`, `deleteLine`, `updateStatementBalance`). CSV profiles `accounting.bank_reconciliation.profiles` (`default`,
 `signed`); reconcilable = roles `bank`, `kas`, `kas_kecil` or `cash_flow_tag = cash`. HTTP `bank-reconciliations*`.
 
 ### Budgets (`docs/budgets.md`, `Accounting::budgets()` = `BudgetService`)
@@ -299,3 +300,22 @@ Checked against tag `5.3.0` (`2df0c55`).
 - Migration also indexes `acc_bank_match_lines.journal_entry_detail_id` unless an index on it exists.
 - 5.2.2: closing runs record unreachable tenants as `closing_runs.errors.tenant_unavailable`; fork upgrade notes in
   SKILL.md section 9.
+
+## 5.4: reconciliation corrections, category tree
+
+Checked against tag `5.4.0` (`91859d2`).
+
+- `bankReconciliation()->updateLine($id, $lineId, array)` (any of `date` inside the period, `description`, `amount`
+  signed non-zero, `reference`, `balance`; dedupe hash recomputed, first import hash kept in `original_hash` so
+  re-importing the original row stays skipped), `deleteLine($id, $lineId)` (audited, no tombstone),
+  `updateStatementBalance($id, ['statement_closing_balance', 'statement_opening_balance'])`. HTTP `PUT|DELETE
+  bank-reconciliations/{id}/statement-lines/{lineId}`, `PATCH bank-reconciliations/{id}`; permission
+  `Accounting.BankReconciliations.Update` (`permissions.bank_reconciliations.update`). Refusals
+  `BankStatementLineException` (409 `ACCOUNTING_BANK_RECONCILIATION_CLOSED`, `ACCOUNTING_BANK_STATEMENT_LINE_MATCHED`,
+  `ACCOUNTING_BANK_STATEMENT_LINE_ADJUSTED`); zero amount 422.
+- `adjust()` after the line's adjusting journal was reversed posts a fresh journal (key `bank-reconciliation:<line id>:<n>`).
+- `statements()->categoryTree($start, $end, $filters = [], $includeZero = false)` / `GET statements/category-tree`
+  (`end_date`, `start_date` default fiscal-year start, `include_zero`, dimension filters, `format=csv|xlsx|pdf`;
+  `Accounting.Reports.View`, + `Export` for files), `accounting:export category-tree`: sections aset / liabilitas /
+  ekuitas / pendapatan / beban -> categories -> subcategories -> accounts, totals equal the statements (subtotal
+  `laba_periode_berjalan`).

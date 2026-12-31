@@ -149,6 +149,10 @@ Read the touched files fully, not just hunks. For any package API the diff calls
 - 5.3: bank reconciliation reopened by updating `acc_bank_*` rows or app tables instead of
   `bankReconciliation()->reopen($id, $reason)` (major); jobs writing `posted_by` / `closed_by` by hand instead of
   `Accounting::actingAs()` (minor); a published `permissions` block missing `bank_reconciliations.reopen` (major).
+- 5.4: statement lines / balances changed by raw updates of `acc_bank_statement_lines` / `acc_bank_reconciliations`
+  instead of `updateLine()` / `deleteLine()` / `updateStatementBalance()` (major: breaks dedupe and audit); category
+  balance screens built with SQL instead of `statements()->categoryTree()` (major); a published `permissions` block
+  missing `bank_reconciliations.update` (major).
 
 **Migrations**
 - A migration file that exists on `origin/main` (or in a released tag) was modified: `git diff --name-status

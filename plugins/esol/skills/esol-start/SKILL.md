@@ -60,7 +60,7 @@ generator of 2026-12-28: laravel-module-kit 1.2 (`kind: report`) and the `@elgib
 | File uploads / attachments (private, tenant-scoped, signed downloads, S3 presign) | laravel-attachments | `elgibor-solution/laravel-attachments` |
 | Invoice / receipt / quotation / delivery note / PO print (PDF, thermal ESC/POS) | laravel-documents | `elgibor-solution/laravel-documents` |
 | Second factor (TOTP, email/SMS/WA codes) | laravel-2fa | `elgibor-solution/laravel-2fa` |
-| Chart of accounts (SAK template, account roles), journals, Indonesian tax (PPN/PPh, faktur/bupot data, Coretax XML), statements (XLSX/PDF), closing, saldo awal, legacy import, fixed assets, AR/AP aging, bank reconciliation, budgets, FX, combined (Gabungan) cross-tenant reports, multi-tenant closing runs, own chart import, reconciliation reopen | laravel-accounting | `elgibor-solution/laravel-accounting` ^5.3 (skill `esol-accounting`) |
+| Chart of accounts (SAK template, account roles), journals, Indonesian tax (PPN/PPh, faktur/bupot data, Coretax XML), statements (XLSX/PDF), closing, saldo awal, legacy import, fixed assets, AR/AP aging, bank reconciliation, budgets, FX, combined (Gabungan) cross-tenant reports, multi-tenant closing runs, own chart import, reconciliation reopen / corrections, category-tree statement | laravel-accounting | `elgibor-solution/laravel-accounting` ^5.4 (skill `esol-accounting`) |
 | Stock, costing, reservations, transfers, stock card | laravel-inventory | `elgibor-solution/laravel-inventory` |
 | Multi-step approvals (rules, workflows, delegation, SLA) | laravel-approval-flow | `e-solution/laravel-approval-flow` |
 | Config-driven data sources, generated CRUD APIs, forms, imports | laravel-form-builder | `elgibor-solution/laravel-form-builder` |

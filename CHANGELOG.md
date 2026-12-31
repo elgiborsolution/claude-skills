@@ -3,6 +3,21 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.13.0] - 2026-12-31
+
+Skills describe laravel-accounting 5.4.0 (tag `5.4.0` = `91859d2`).
+
+### Added
+- esol-accounting: section 15 and reference.md "5.4": bank reconciliation corrections in open / reopened sessions
+  (`updateLine`, `deleteLine`, `updateStatementBalance`, routes, `Accounting.BankReconciliations.Update`, 409 codes,
+  `original_hash` dedupe, fresh adjustment after reversal) and the category-tree statement (`categoryTree()`,
+  `GET statements/category-tree`, `accounting:export category-tree`); 5.3 -> 5.4 upgrade; trigger "saldo per kategori".
+- esol-review: 5.4 checks.
+
+### Changed
+- esol-accounting description trimmed to stay at or under 1024 characters with every trigger word.
+- esol-start (SKILL.md, packages.md), templates/app-CLAUDE.md, README.md: laravel-accounting ^5.4.
+
 ## [0.12.0] - 2026-12-31
 
 Skills describe laravel-accounting 5.3.0 (tag `5.3.0` = `2df0c55`) and 5.2.2 (`ef7d6e8`).
