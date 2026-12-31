@@ -146,6 +146,9 @@ Read the touched files fully, not just hunks. For any package API the diff calls
   `Contracts\JournalGuard` (major: service calls bypass them); an own chart inserted into `acc_accounts` by hand
   instead of `install --chart=none` + `accounting:coa:import` + `accounting:roles:map` (major); a published
   `permissions` block missing `closing_runs` / `consolidated_reports` (major).
+- 5.3: bank reconciliation reopened by updating `acc_bank_*` rows or app tables instead of
+  `bankReconciliation()->reopen($id, $reason)` (major); jobs writing `posted_by` / `closed_by` by hand instead of
+  `Accounting::actingAs()` (minor); a published `permissions` block missing `bank_reconciliations.reopen` (major).
 
 **Migrations**
 - A migration file that exists on `origin/main` (or in a released tag) was modified: `git diff --name-status

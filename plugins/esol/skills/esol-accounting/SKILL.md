@@ -1,17 +1,17 @@
 ---
 name: esol-accounting
-description: Work with elgibor-solution/laravel-accounting ^5.2 in a Laravel app - install and accounting:doctor, account roles instead of codes, posting via journalByMapping service templates, Indonesian tax (PPN 12% DPP nilai lain 11/12, PPh, faktur/bupot data), SAK statements, closing, opening balances, adopting an existing ledger or chart (coa:import, roles:map), 5.1 fixed assets, AR/AP aging, bank reconciliation, budgets, FX, Coretax/XLSX/PDF, 5.2 combined cross-tenant reports, closing runs, JournalGuard, upgrades, Accounting::fake tests. Use when code posts or reads journals or tax, sets up or maps accounts, or the request mentions jurnal, buku besar, neraca, neraca saldo, laba rugi, laporan keuangan, arus kas, PPN, PPh, faktur pajak, bukti potong, tutup buku, saldo awal, pemetaan akun, bagan akun, CoA, pindah dari sistem akuntansi lama, aset tetap, penyusutan, umur piutang, rekonsiliasi bank, anggaran, selisih kurs, e-Faktur, e-Bupot, Coretax, laporan gabungan, or tutup buku semua tenant.
+description: Work with elgibor-solution/laravel-accounting ^5.3 in a Laravel app - install and accounting:doctor, account roles not codes, posting via journalByMapping service templates, Indonesian tax (PPN 12% DPP nilai lain 11/12, PPh, faktur/bupot data), SAK statements, closing, opening balances, adopting an existing ledger or chart, 5.1 fixed assets, AR/AP aging, bank reconciliation, budgets, FX, Coretax/XLSX/PDF, 5.2 combined cross-tenant reports, closing runs, JournalGuard, 5.3 reconciliation reopen, upgrades, Accounting::fake tests. Use when code posts or reads journals or tax, sets up or maps accounts, or the request mentions jurnal, buku besar, neraca, neraca saldo, laba rugi, laporan keuangan, arus kas, PPN, PPh, faktur pajak, bukti potong, tutup buku, saldo awal, pemetaan akun, bagan akun, CoA, pindah dari sistem akuntansi lama, aset tetap, penyusutan, umur piutang, rekonsiliasi bank, buka kembali rekonsiliasi, anggaran, selisih kurs, e-Faktur, e-Bupot, Coretax, laporan gabungan, or tutup buku semua tenant.
 ---
 
-# laravel-accounting 5.2
+# laravel-accounting 5.3
 
 Source of truth: the installed `vendor/elgibor-solution/laravel-accounting/` (`AGENTS.md` = full API, `README.md`,
 `UPGRADE.md`, `docs/coa.md` roles + service lines, `docs/tax.md`, `docs/adoption.md`, `docs/openapi.json`; 5.1:
 `docs/fixed-assets.md`, `docs/subledger.md`, `docs/bank-reconciliation.md`, `docs/budgets.md`, `docs/fx.md`,
 `docs/coretax.md`, `docs/exports.md`; 5.2: `docs/consolidated-reports.md`, `docs/closing-runs.md`, `docs/coa.md`
 "Bring your own chart", `docs/adoption.md` §1a). Check
-`composer show elgibor-solution/laravel-accounting`: on 4.x follow its own docs or upgrade (section 9); on 5.0 the 5.1 modules (section 12) do not exist; on 5.1 the 5.2 features (section 13) do not. Grep before
-using any class, method, key or command here. Tax templates, report list, adoption detail, 5.1 module and 5.2 APIs: [reference.md](reference.md).
+`composer show elgibor-solution/laravel-accounting`: on 4.x follow its own docs or upgrade (section 9); on 5.0 the 5.1 modules (section 12) do not exist; on 5.1 the 5.2 features (section 13) do not; on 5.2 the 5.3 features (section 14) do not. Grep before
+using any class, method, key or command here. Tax templates, report list, adoption detail, 5.1 module, 5.2 and 5.3 APIs: [reference.md](reference.md).
 
 Requires PHP ^8.3 + `ext-bcmath`, Laravel 12/13, laravel-support ^1.1. A Laravel 11 app (Financia) upgrades Laravel
 first.
@@ -19,7 +19,7 @@ first.
 ## 1. Install and check
 
 ```bash
-composer require elgibor-solution/laravel-accounting:^5.2
+composer require elgibor-solution/laravel-accounting:^5.3
 php artisan accounting:install --industry=dagang --entity=pt --tier=sak_ep --tenancy=connection --no-interaction
 php artisan accounting:doctor            # exit 1 = errors; --json --tenant= --deep
 ```
@@ -164,7 +164,16 @@ CSV `code,name,account_type,parent_code` (+ `normal_balance`, `cash_flow_tag`, `
 always explicit (4xx can be equity). Legacy names (Hutang, Laba Ditahan, Aktiva, ...) are warnings; rename only with
 `--rename-legacy-terms`. Never insert `acc_accounts` rows by hand.
 
-## 9. Upgrading 4.x -> 5.0 -> 5.1 -> 5.2
+## 9. Upgrading 4.x -> 5.0 -> 5.1 -> 5.2 -> 5.3
+
+5.2 -> 5.3 (no PHP API or route break, `UPGRADE.md` "From 5.2 to 5.3"): `composer require ...:^5.3`; `migrate` per
+tenant (`acc_bank_reconciliation_reopen_histories`; until then reopen is 409 `ACCOUNTING_SUBLEDGER_STATE`); a published
+`permissions` block needs `bank_reconciliations.reopen`, then `accounting:install`.
+
+Forks / legacy installs (`UPGRADE.md` "From 5.2.x to 5.2.2", use ^5.2.2+): `posted_by` / `closed_by` holding user names
+stay wide with a warning (to narrow: map to user keys, delete the `2026_12_25_000012_harden_acc_ledger_constraints`
+migrations row, migrate again; non-strict MySQL on 5.2.0/5.2.1 truncated them to 36: restore from backup if needed);
+a fork's own `acc_closing_runs*` table makes migration `2027_01_02_700001` throw: back up, rename or drop it, migrate.
 
 5.1 -> 5.2 (no PHP API or route break, `UPGRADE.md` "From 5.1 to 5.2"): `composer require ...:^5.2` (5.2.1+);
 `migrate` central (`acc_closing_runs*`) and per tenant (`acc_period_reopen_histories`; no stancl: set
@@ -215,7 +224,8 @@ payload (409).
 - **Umur piutang / utang:** `Accounting::subledger()->aging('receivable'|'payable', $asOf)`,
   `statementOfAccount()`; manual settlement `Accounting::openItems()->allocate()`.
 - **Rekonsiliasi bank:** `Accounting::bankReconciliation()` `create` -> `importFile` (CSV profile) -> `autoMatch` /
-  `match` -> `adjust` -> `report` -> `close`. Never add reconciliation columns to `acc_journal_entry_details`.
+  `match` -> `adjust` -> `report` -> `close` (5.3: `reopen($id, $reason)`, section 14). Never add reconciliation
+  columns to `acc_journal_entry_details`.
 - **Anggaran:** `Accounting::budgets()` draft -> approved -> locked, new version after approval; `report($id, $period)`.
 - **Kurs / selisih kurs:** `Accounting::exchangeRates()->rateFor()` / `taxBase()` (kurs pajak KMK for tax);
   month-end `php artisan accounting:fx-revalue --period=YYYY-MM`; realised via `Accounting::fx()->settlementLines()`.
@@ -239,6 +249,16 @@ payload (409).
   cannot bypass it (unlike controller / middleware checks).
 - **Bagan akun sendiri:** section 8.
 
+## 14. 5.3 (details: [reference.md](reference.md))
+
+- **Buka kembali rekonsiliasi bank:** `Accounting::bankReconciliation()->reopen($id, $reason)` / `POST
+  bank-reconciliations/{id}/reopen` (`reason` required, `Accounting.BankReconciliations.Reopen`): latest closed session
+  of the account only, period end not in a closed month; history `reopenHistory($id)`, event
+  `BankReconciliationReopened`. No app updates of `acc_bank_*` status.
+- **Reconcilable accounts:** bind `Contracts\ReconcilableAccountPolicy` (`accountIds()`).
+- **Acting user in jobs:** `Accounting::actingAs($userKey, fn () => ...)` stamps `posted_by`, `created_by` /
+  `closed_by`, audit `user_id` and closing runs; never write `posted_by` by hand.
+
 ## Done when
 
 - [ ] No account codes / ids in app code; roles mapped; `accounting:doctor` exits 0.
@@ -247,3 +267,4 @@ payload (409).
 - [ ] Labels in SAK terms; tests with `Accounting::fake()` or `InteractsWithLedger`.
 - [ ] 5.1: open items backfilled (`subledger_control` clean); Coretax/XLSX/PDF exports have a per-tenant taxpayer.
 - [ ] 5.2: cross-tenant figures labelled "Gabungan"; app locks as a `JournalGuard`; own chart via `coa:import` + `roles:map`.
+- [ ] 5.3: reconciliation reopen via `reopen()` with a reason; jobs wrap posting in `Accounting::actingAs()`.
