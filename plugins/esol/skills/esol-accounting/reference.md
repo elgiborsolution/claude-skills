@@ -88,7 +88,7 @@ php artisan accounting:roles:template [--output=peran.csv]; php artisan accounti
 `Accounting.FixedAssets.{View,Create,Edit,Delete,Depreciate,Dispose}`, `Accounting.Budgets.{View,Create,Edit,Approve,Delete}`,
 `Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`; 5.2: `Accounting.ClosingRuns.{View,Create,Retry}`,
 `Accounting.ConsolidatedReports.{View,Export}`; 5.3: `Accounting.BankReconciliations.Reopen`. Synced by `accounting:install`; a published `permissions` block must
-carry the 5.1 / 5.2 keys (`closing_runs`, `consolidated_reports`), else those routes deny.
+carry the 5.1 / 5.2 / 5.3 keys (`closing_runs`, `consolidated_reports`, `bank_reconciliations.reopen`), else those routes deny.
 
 ## Events
 
