@@ -6,7 +6,7 @@ Laravel app built on the elgiborsolution packages (majors of 2026-12-26: PHP ^8.
 `elgibor-solution/laravel-support` ^1.1; building blocks of 2026-12-27: support ^1.2, authentication ^3.1,
 attachments ^1.0, documents ^1.0, whatsapp-meta / email ^3.1, inventory ^4.6; module generator of 2026-12-28:
 approval-flow ^2.1, support ^1.3, authentication ^3.2, form-builder ^3.0.1, laravel-module-kit ^1.2 dev;
-accounting ^5.2 of 2026-12-31). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
+accounting ^5.3 of 2026-12-31). Skills: plugin `esol@elgiborsolution` (`/esol:esol-start` first in a new
 session). Package catalog and version matrix: https://github.com/elgiborsolution/.github (`CATALOG.md`,
 `COMPATIBILITY.md`).
 
@@ -20,7 +20,7 @@ Keep only the rows this app uses; add the app's own modules.
 | Auth, roles, permissions, menu | `elgibor-solution/laravel-authentication` | `vendor/elgibor-solution/laravel-authentication/AGENTS.md` |
 | File uploads / attachments | `elgibor-solution/laravel-attachments` | `vendor/elgibor-solution/laravel-attachments/README.md` |
 | Invoice / receipt print | `elgibor-solution/laravel-documents` | `vendor/elgibor-solution/laravel-documents/README.md` |
-| Accounting / GL, tax, statements | `elgibor-solution/laravel-accounting` ^5.2 | `vendor/elgibor-solution/laravel-accounting/AGENTS.md`, `docs/coa.md`, `docs/tax.md` (5.1: `docs/fixed-assets.md`, `docs/subledger.md`, `docs/bank-reconciliation.md`, `docs/budgets.md`, `docs/fx.md`, `docs/coretax.md`; 5.2: `docs/consolidated-reports.md`, `docs/closing-runs.md`) |
+| Accounting / GL, tax, statements | `elgibor-solution/laravel-accounting` ^5.3 | `vendor/elgibor-solution/laravel-accounting/AGENTS.md`, `docs/coa.md`, `docs/tax.md` (5.1: `docs/fixed-assets.md`, `docs/subledger.md`, `docs/bank-reconciliation.md`, `docs/budgets.md`, `docs/fx.md`, `docs/coretax.md`; 5.2: `docs/consolidated-reports.md`, `docs/closing-runs.md`) |
 | Inventory | `elgibor-solution/laravel-inventory` | `vendor/elgibor-solution/laravel-inventory/AGENTS.md` |
 | Approvals | `e-solution/laravel-approval-flow` | `vendor/e-solution/laravel-approval-flow/AGENTS.md` |
 | Payments BNI / BRI / BCA | `elgibor-solution/laravel-payment-bni` / `-bri` / `-bca` | `vendor/elgibor-solution/laravel-payment-*/AGENTS.md` |
@@ -77,7 +77,7 @@ events that exist there or in `vendor/<package>/src`. Upgrading a package across
   budgets, FX revaluation and Coretax XML come from the package (`accounting:depreciate` / `accounting:fx-revalue`
   scheduled monthly when used). Taxpayer for Coretax / XLSX / PDF: <exports.tenants | own TaxExportDataProvider>.
   Cross-tenant reports are "Gabungan" (package services), month-end for all tenants via `accounting:close-run`, app
-  journal locks as a `JournalGuard`.
+  journal locks as a `JournalGuard`; queued jobs post inside `Accounting::actingAs()`.
 - Released migrations are never edited: new migration with `Schema::hasTable` / `hasColumn` guards.
 - Install / re-install a package with `php artisan <pkg>:install` (idempotent; publishes config and publish-only
   migrations, prints next steps). Publish-only migrations (bni, bri, chatwoot, botpress): re-run it after every

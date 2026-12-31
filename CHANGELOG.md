@@ -3,6 +3,20 @@
 All notable changes to the `esol` plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow `plugins/esol/.claude-plugin/plugin.json`.
 
+## [0.12.0] - 2026-12-31
+
+Skills describe laravel-accounting 5.3.0 (tag `5.3.0` = `2df0c55`) and 5.2.2 (`ef7d6e8`).
+
+### Added
+- esol-accounting: section 14 and reference.md "5.3": bank reconciliation reopen (`reopen()`, `POST
+  bank-reconciliations/{id}/reopen`, `Accounting.BankReconciliations.Reopen`, history, `BankReconciliationReopened`,
+  409 codes), `Contracts\ReconcilableAccountPolicy`, `Accounting::actingAs()`; 5.2 -> 5.3 upgrade and 5.2.2
+  fork / legacy notes (wide `posted_by`, foreign `acc_closing_runs` table); trigger "buka kembali rekonsiliasi".
+- esol-review: 5.3 checks (reopen via the package, `actingAs()` in jobs, reopen permission key).
+
+### Changed
+- esol-start (SKILL.md, packages.md), templates/app-CLAUDE.md, README.md: laravel-accounting ^5.3.
+
 ## [0.11.0] - 2026-12-31
 
 Skills describe laravel-accounting 5.2.1 (tag `5.2.1` = `53874be`).

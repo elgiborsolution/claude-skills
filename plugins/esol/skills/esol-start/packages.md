@@ -90,14 +90,15 @@ provider host or hand-roll signatures where a fake exists.
 - Senders are container bindings `2fa.sender.email|sms|whatsapp` (callable `(string $to, string $message, array $context)`).
 - Permissions: none. Events: none (writes `two_fa_logs`).
 
-## laravel-accounting — `elgibor-solution/laravel-accounting` ^5.2 (major; skill `esol-accounting`)
+## laravel-accounting — `elgibor-solution/laravel-accounting` ^5.3 (major; skill `esol-accounting`)
 - Namespace `ESolution\LaravelAccounting`. Migrations: auto. `accounting:install [--industry= --entity= --tier=
   --chart=template|none --tenancy=connection|column --locale= --tenant= --tenants --skip-backfill]` migrates, seeds the SAK CoA template + roles +
   services + tax codes, syncs permissions, backfills AR/AP open items (up to `subledger.install_backfill_limit`, 5000)
   and runs `accounting:doctor` (no separate `db:seed`). PHP ^8.3 + `ext-bcmath`.
 - Facade `Facades\Accounting`: `journal()`, `roles()`, `statements()`, `closing()`, `tax()`, `taxPosting()`,
   `taxReports()`, `coa()`, `mapping()`, `service($code)`, `catalog()`, `report()` (4.x, deprecated), `fake()`; 5.1:
-  `fixedAssets()`, `openItems()`, `subledger()`, `bankReconciliation()`, `budgets()`, `exchangeRates()`, `fx()`.
+  `fixedAssets()`, `openItems()`, `subledger()`, `bankReconciliation()`, `budgets()`, `exchangeRates()`, `fx()`; 5.3:
+  `actingAs($userKey, fn)` (acting user for jobs: `posted_by`, audit).
 - **Roles, not codes:** `Accounting::roles()->resolveOrFail('kas')`; service lines carry `role_key`; app roles in
   `accounting.roles.extra`; `GET/PUT account-roles/{role}`. Never hard-code account codes.
 - `JournalService::journalByMapping(array)` (keys `service_code`, `items[] {mapping_key, amount, account_id?, description?,
@@ -119,9 +120,9 @@ provider host or hand-roll signatures where a fake exists.
   `Accounting.Payables.View`, `Accounting.OpenItems.Allocate`, `Accounting.BankReconciliations.{View,Create,Match,Close}`,
   `Accounting.FixedAssets.{View,Create,Edit,Delete,Depreciate,Dispose}`, `Accounting.Budgets.{View,Create,Edit,Approve,Delete}`,
   `Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`; 5.2: `Accounting.ClosingRuns.{View,Create,Retry}`,
-  `Accounting.ConsolidatedReports.{View,Export}`.
+  `Accounting.ConsolidatedReports.{View,Export}`; 5.3: `Accounting.BankReconciliations.Reopen`.
 - Events (after commit): `JournalPosted`, `JournalReversed`, `PeriodClosed`, `PeriodReopened`, `YearClosed`, `YearReopened`;
-  5.2: `ClosingRunStarted`, `ClosingRunCompleted`, `ClosingRunItemFailed`.
+  5.2: `ClosingRunStarted`, `ClosingRunCompleted`, `ClosingRunItemFailed`; 5.3: `BankReconciliationReopened`.
 - Commands (all `--tenant=`): `accounting:install`, `accounting:doctor`, `accounting:opening-balance`,
   `accounting:import-legacy`, `accounting:coa:seed`, `accounting:coa:migrate`, `accounting:close-month`,
   `accounting:close-year`, `accounting:rebuild-balances`; 5.1: `accounting:open-items:backfill`, `accounting:depreciate`,
@@ -142,7 +143,10 @@ provider host or hand-roll signatures where a fake exists.
 - Upgrade 4 → 5: `UPGRADE.md` (migrate, `accounting:coa:migrate --map=`, `accounting:install`, doctor). 5.0 → 5.1:
   `migrate`, `accounting:install` (new roles/accounts 7110/7111, permissions, open-item backfill), 5.1 keys in a
   published `permissions` block. 5.1 → 5.2: `migrate` (central closing runs, per-tenant reopen history), `closing_runs` /
-  `consolidated_reports` in a published `permissions` block, `consolidation.tenants`, `accounting:install`.
+  `consolidated_reports` in a published `permissions` block, `consolidation.tenants`, `accounting:install`. 5.2 → 5.3:
+  per-tenant `migrate` (reconciliation reopen history), `bank_reconciliations.reopen` in a published `permissions`
+  block, `accounting:install`; 5.3 adds `POST bank-reconciliations/{id}/reopen`, `Contracts\ReconcilableAccountPolicy`.
+  Forks: 5.2.2 keeps long `posted_by` columns wide and refuses a foreign `acc_closing_runs` table (UPGRADE.md).
 
 ## laravel-inventory — `elgibor-solution/laravel-inventory` ^4.6 (minor)
 - Namespace `ESolution\Inventory`. Migrations: auto. `inventory:install`. No routes, no permissions (apps guard their

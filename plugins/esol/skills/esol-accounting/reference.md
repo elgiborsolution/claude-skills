@@ -1,6 +1,6 @@
-# laravel-accounting 5.2 reference
+# laravel-accounting 5.3 reference
 
-Checked against laravel-accounting 5.2.1 (5.1 modules: 5.1.0) (`AGENTS.md`, `docs/coa.md`, `docs/tax.md`, `docs/adoption.md`, 5.1 docs below). The
+Checked against laravel-accounting 5.3.0 (5.1 modules: 5.1.0, 5.2: 5.2.1) (`AGENTS.md`, `docs/coa.md`, `docs/tax.md`, `docs/adoption.md`, 5.1 docs below). The
 installed copy wins when it differs.
 
 ## Facade `ESolution\LaravelAccounting\Facades\Accounting`
@@ -9,7 +9,7 @@ installed copy wins when it differs.
 (`ClosingService`), `tax()` (`TaxService`), `taxPosting()` (`TaxPostingService`), `taxReports()` (`TaxReportService`),
 `coa()`, `mapping()`, `service($code)`, `catalog()` (`ServiceCatalog`), `report()` (4.x `ReportService`, deprecated),
 `fake($template = [])`; 5.1: `fixedAssets()`, `openItems()`, `subledger()`, `bankReconciliation()`, `budgets()`,
-`exchangeRates()`, `fx()`.
+`exchangeRates()`, `fx()`; 5.3: `actingAs($userKey, Closure)`.
 
 ## Tax posting templates (`Accounting::taxPosting()`)
 
@@ -87,7 +87,7 @@ php artisan accounting:roles:template [--output=peran.csv]; php artisan accounti
 `Accounting.Payables.View`, `Accounting.OpenItems.Allocate`, `Accounting.BankReconciliations.{View,Create,Match,Close}`,
 `Accounting.FixedAssets.{View,Create,Edit,Delete,Depreciate,Dispose}`, `Accounting.Budgets.{View,Create,Edit,Approve,Delete}`,
 `Accounting.ExchangeRates.{View,Create,Edit,Delete}`, `Accounting.Fx.Revalue`; 5.2: `Accounting.ClosingRuns.{View,Create,Retry}`,
-`Accounting.ConsolidatedReports.{View,Export}`. Synced by `accounting:install`; a published `permissions` block must
+`Accounting.ConsolidatedReports.{View,Export}`; 5.3: `Accounting.BankReconciliations.Reopen`. Synced by `accounting:install`; a published `permissions` block must
 carry the 5.1 / 5.2 keys (`closing_runs`, `consolidated_reports`), else those routes deny.
 
 ## Events
@@ -111,7 +111,8 @@ carry the 5.1 / 5.2 keys (`closing_runs`, `consolidated_reports`), else those ro
 | 409 `TAX_LINES_REQUIRED`, `TAX_CODE_IN_USE` | Resend `tax_lines` on `updateDraft()`; version a used tax code |
 | 409 `ACCOUNTING_JOURNAL_APPROVAL_PENDING` | `JournalApprovalGate` refused posting |
 | 422 `JOURNAL_UNBALANCED`, `TAX_CODE_NOT_EFFECTIVE` | Debit != kredit; no tax code version for the date |
-| 409 `ACCOUNTING_SUBLEDGER_STATE` | Closed bank reconciliation session changed; no reopen in 5.1 |
+| 409 `ACCOUNTING_SUBLEDGER_STATE` | Closed bank reconciliation session changed (5.3: `reopen()` first); reopen before the 5.3 migration |
+| 409 `ACCOUNTING_BANK_RECONCILIATION_NOT_CLOSED` / `_NOT_LATEST` / `_PERIOD_CLOSED` / `_EARLIER_REOPENED` | Reopen refused (not closed, not the latest, period month closed); later session while an earlier reopened one is open |
 | 409 `BUDGET_STATUS_INVALID`, `BUDGET_VERSION_CONFLICT` | Approved/locked budget edited (copy a new version); concurrent duplicate version (retry) |
 | 409 `FX_REVALUATION_OUTDATED` | Month revalued with other figures. `--redo` |
 | 422 `EXCHANGE_RATE_NOT_FOUND` | No rate of that source within `fx.max_rate_age_days`. `POST exchange-rates` |
@@ -163,7 +164,7 @@ Checked against tag `5.1.0` (`a8be551`). All tables carry `tenant_id`; money is 
 $profile)` / `importLines($id, array)`, `autoMatch($id)`, `match($id, $statementLineIds, $detailIds)`,
 `unmatch($id, $matchId)`, `adjust($id, $lineId, $type)` (`bank_charge`, `interest_income`, `interest_tax`; config
 `accounting.bank_reconciliation.adjustments`), `report($id)`, `close($id)` (difference 0; then 409
-`ACCOUNTING_SUBLEDGER_STATE`, no reopen). CSV profiles `accounting.bank_reconciliation.profiles` (`default`,
+`ACCOUNTING_SUBLEDGER_STATE`; 5.3: `reopen($id, $reason)`). CSV profiles `accounting.bank_reconciliation.profiles` (`default`,
 `signed`); reconcilable = roles `bank`, `kas`, `kas_kecil` or `cash_flow_tag = cash`. HTTP `bank-reconciliations*`.
 
 ### Budgets (`docs/budgets.md`, `Accounting::budgets()` = `BudgetService`)
@@ -279,3 +280,22 @@ not guarded; `JournalApprovalGate` runs first.
 - `accounting:roles:template` CSV: `role_key, account_code, entity, branch, expected_type, required, description_id,
   description_en`. `accounting:roles:map`: `role_key, account_code[, entity|branch]`, all validated then all or nothing;
   prints required roles still unmapped. 5.2.1 strips the `'` formula guard the template adds.
+
+## 5.3: bank reconciliation reopen, acting user
+
+Checked against tag `5.3.0` (`2df0c55`).
+
+- `bankReconciliation()->reopen($id, ?string $reason, $userId = null)` / `POST bank-reconciliations/{id}/reopen`
+  (`reason` required, max 1000; `Accounting.BankReconciliations.Reopen`). Only the latest closed session of its account,
+  period end not in a closed fiscal month; refusals `BankReconciliationReopenException` (409 `..._NOT_CLOSED`,
+  `..._NOT_LATEST`, `..._PERIOD_CLOSED`). Matches kept; frozen report, `closed_at` / `closed_by`, who/when/why go to
+  append-only `acc_bank_reconciliation_reopen_histories` (`reopenHistory($id)`); event `BankReconciliationReopened`.
+  `create()` of a later session while an earlier reopened one is open = 409 `ACCOUNTING_BANK_RECONCILIATION_EARLIER_REOPENED`.
+- `Contracts\ReconcilableAccountPolicy::accountIds()`; default `Support\Subledger\DefaultReconcilableAccountPolicy`
+  (roles or `cash` tag, as 5.1).
+- `Accounting::actingAs($userKey, fn () => ...)` (max 36 chars, nested restores outer): `posted_by`, subledger
+  `created_by` / `closed_by`, audit `user_id`, closing-run `requested_by` and period close/reopen without a user;
+  `reopenYear($year, $userId)` stamps `posted_by`; `BudgetService::approve($id)` without user records the acting user.
+- Migration also indexes `acc_bank_match_lines.journal_entry_detail_id` unless an index on it exists.
+- 5.2.2: closing runs record unreachable tenants as `closing_runs.errors.tenant_unavailable`; fork upgrade notes in
+  SKILL.md section 9.

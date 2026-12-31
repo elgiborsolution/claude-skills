@@ -10,7 +10,7 @@ building blocks released 2026-12-27 (CHANGELOG.md 0.6.0) and the module generato
 form-builder 3.0.1; CHANGELOG.md 0.7.0 / 0.7.1) and the report generator (laravel-module-kit 1.2.0,
 `@elgiborsolution/ui` 0.7.0; CHANGELOG.md 0.8.0). Checked against the tagged sources. Pending:
 
-- None. laravel-accounting 5.2.1 (CHANGELOG.md 0.11.0) checked against tag `5.2.1` (`53874be`).
+- None. laravel-accounting 5.3.0 (CHANGELOG.md 0.12.0) checked against tag `5.3.0` (`2df0c55`).
 
 Known future work (not started): unify PHP namespaces and composer vendors (`ESolution\` vs `ElgiborSolution\`,
 `e-solution/` vs `elgibor-solution/`) in one coordinated rename major; a BCA `PaymentReceived` event (minor);
